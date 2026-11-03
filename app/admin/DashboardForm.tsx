@@ -127,12 +127,28 @@ export function DashboardForm({
       {type === "native" ? (
         <label className={labelClass}>
           Contenido (HTML)
+          {/*
+            Al editar, la caja arranca vacía a propósito: el HTML de un tablero
+            pesa megas y traerlo a la página —y devolverlo en cada guardado—
+            hacía fallar el guardado de los tableros grandes. Vacío significa
+            "deja el que ya está".
+          */}
           <textarea
             name="content"
             rows={6}
-            defaultValue={initial.content ?? ""}
+            defaultValue={initial.id ? "" : (initial.content ?? "")}
+            placeholder={
+              initial.id
+                ? "Déjalo vacío para conservar el HTML que ya está guardado"
+                : "Pega aquí el HTML del tablero"
+            }
             className={`${inputClass} font-mono`}
           />
+          <span className="text-xs font-normal text-muted">
+            {initial.id
+              ? "Si lo dejas vacío se conserva el HTML actual. Pega uno nuevo solo cuando quieras reemplazarlo."
+              : "El HTML completo del tablero."}
+          </span>
         </label>
       ) : (
         <label className={labelClass}>

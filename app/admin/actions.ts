@@ -10,8 +10,16 @@ type DashboardType = "native" | "powerbi";
 /**
  * Lee y valida los campos del formulario de tablero.
  * Devuelve el registro listo para insert/update, o un mensaje de error.
+ *
+ * Con `conservarHtml`, el HTML no viaja en el formulario y el registro sale sin
+ * las columnas `content` y `variables`: así se puede cambiar el cliente, el
+ * título o el orden de un tablero pesado sin reenviar megas de HTML, que es lo
+ * que hacía fallar el guardado de los tableros grandes.
  */
-function parseDashboardForm(formData: FormData):
+function parseDashboardForm(
+  formData: FormData,
+  conservarHtml = false,
+):
   | { ok: true; row: Record<string, unknown> }
   | { ok: false; error: string } {
   const slug = String(formData.get("slug") ?? "").trim();
@@ -30,7 +38,7 @@ function parseDashboardForm(formData: FormData):
   if (type !== "native" && type !== "powerbi") {
     return { ok: false, error: "Tipo de tablero no válido." };
   }
-  if (type === "native" && !content.trim()) {
+  if (type === "native" && !content.trim() && !conservarHtml) {
     return { ok: false, error: "Un tablero nativo requiere contenido (HTML)." };
   }
   if (type === "powerbi" && !embedUrl) {
@@ -42,25 +50,27 @@ function parseDashboardForm(formData: FormData):
     return { ok: false, error: "El orden debe ser un número." };
   }
 
-  return {
-    ok: true,
-    row: {
-      slug,
-      title,
-      description: description || null,
-      type,
-      // Solo guardamos el campo correspondiente al tipo; el otro se limpia.
-      content: type === "native" ? content : null,
-      // Variables por las que se puede segregar: se releen del HTML cada vez
-      // que se guarda, para que Administración no quede desactualizada.
-      variables: type === "native" ? leerVariablesDeclaradas(content) : [],
-      embed_url: type === "powerbi" ? embedUrl : null,
-      sort_order: sortOrder,
-      is_active: isActive,
-      // "Interno" (vacío) se guarda como null; si no, el id del cliente.
-      cliente_id: clienteIdRaw === "" ? null : clienteIdRaw,
-    },
+  const row: Record<string, unknown> = {
+    slug,
+    title,
+    description: description || null,
+    type,
+    embed_url: type === "powerbi" ? embedUrl : null,
+    sort_order: sortOrder,
+    is_active: isActive,
+    // "Interno" (vacío) se guarda como null; si no, el id del cliente.
+    cliente_id: clienteIdRaw === "" ? null : clienteIdRaw,
   };
+
+  if (!conservarHtml) {
+    // Solo guardamos el campo correspondiente al tipo; el otro se limpia.
+    row.content = type === "native" ? content : null;
+    // Variables por las que se puede segregar: se releen del HTML cada vez que
+    // se guarda, para que Administración no quede desactualizada.
+    row.variables = type === "native" ? leerVariablesDeclaradas(content) : [];
+  }
+
+  return { ok: true, row };
 }
 
 export async function createDashboard(formData: FormData) {
@@ -89,9 +99,34 @@ export async function updateDashboard(formData: FormData) {
     redirect(`/admin?error=${encodeURIComponent("Falta el id del tablero.")}`);
   }
 
-  const parsed = parseDashboardForm(formData);
+  /*
+   * Campo de HTML vacío = "deja el que ya está". Al editar, el formulario no
+   * trae el HTML guardado, así que cambiar el cliente de un tablero de varios
+   * megas manda unos pocos bytes. Antes se reenviaba entero y el guardado se
+   * caía al pasarse del tamaño máximo de una server action.
+   */
+  const conservarHtml = String(formData.get("content") ?? "").trim() === "";
+
+  const parsed = parseDashboardForm(formData, conservarHtml);
   if (!parsed.ok) {
     redirect(`/admin?error=${encodeURIComponent(parsed.error)}`);
+  }
+
+  if (conservarHtml && parsed.row.type === "native") {
+    // Se comprueba sin traer el HTML: solo cuenta si la fila lo tiene.
+    const { count } = await supabase
+      .from("dashboards")
+      .select("id", { count: "exact", head: true })
+      .eq("id", id)
+      .not("content", "is", null);
+
+    if (!count) {
+      redirect(
+        `/admin?error=${encodeURIComponent(
+          "Este tablero todavía no tiene HTML guardado: pega el contenido antes de guardar.",
+        )}`,
+      );
+    }
   }
 
   const { error } = await supabase

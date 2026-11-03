@@ -14,7 +14,6 @@ type Dashboard = {
   title: string;
   description: string | null;
   type: "native" | "powerbi";
-  content: string | null;
   embed_url: string | null;
   sort_order: number;
   is_active: boolean;
@@ -37,7 +36,8 @@ export default async function AdminPage({
     supabase
       .from("dashboards")
       .select(
-        "id, slug, title, description, type, content, embed_url, sort_order, is_active, cliente_id",
+        // Sin `content`: el HTML de cada tablero pesa megas y aquí no se usa.
+        "id, slug, title, description, type, embed_url, sort_order, is_active, cliente_id",
       )
       .order("sort_order", { ascending: true }),
     supabase.from("clientes").select("id, nombre").order("nombre"),
