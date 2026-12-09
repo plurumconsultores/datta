@@ -38,7 +38,8 @@ type Poblacion = { tablas: Record<"s" | "g" | "r" | "l", string[]>; p: Record<st
  * formulario y toma la primera pregunta cuyo enunciado coincida.
  */
 type Campo = { nombre: string; ref: string; prefijo?: boolean; titulo?: RegExp };
-type Config = { formId: string; desde: string; campos: Campo[]; poblacion?: Poblacion; sal?: string };
+/** `hasta` (opcional): cierre de la encuesta; no se cuentan respuestas desde ese instante. */
+type Config = { formId: string; desde: string; hasta?: string; campos: Campo[]; poblacion?: Poblacion; sal?: string };
 
 /** Un tablero por encuesta. La llave es el slug del tablero en Datta. */
 const TABLEROS: Record<string, Config> = {
@@ -61,6 +62,8 @@ const TABLEROS: Record<string, Config> = {
     formId: "JxIkX0zr",
     // Salida en vivo: 13-oct-2026, 00:00 hora de Lima (UTC-5).
     desde: "2026-10-13T05:00:00Z",
+    // Cierre: el último día es el 4-dic-2026 (hasta las 23:59 hora de Lima).
+    hasta: "2026-12-05T05:00:00Z",
     campos: [
       { nombre: "contrato", ref: "contrato", titulo: /contrato|proyecto|operaci[oó]n/i },
       { nombre: "ciudad", ref: "ciudad", titulo: /ciudad|sede|lugar de trabajo|ubicaci[oó]n/i },
@@ -176,6 +179,7 @@ async function traerRespuestas(cfg: Config, token: string) {
     url.searchParams.set("page_size", String(PAGINA));
     url.searchParams.set("response_type", "completed");
     url.searchParams.set("since", cfg.desde);
+    if (cfg.hasta) url.searchParams.set("until", cfg.hasta);
     if (antes) url.searchParams.set("before", antes);
 
     const r = await fetch(url, {
