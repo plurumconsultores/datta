@@ -150,6 +150,9 @@ var app = document.getElementById('app');
 function ls(k, v){ try{ var kk='alx_'+SALA+'_'+k; if(v===undefined) return JSON.parse(localStorage.getItem(kk)); if(v===null) localStorage.removeItem(kk); else localStorage.setItem(kk, JSON.stringify(v)); }catch(e){ return null; } }
 function uid(){ return 'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
 var PID = ls('pid'); if(!PID){ PID = uid(); ls('pid', PID); }
+/* la asistencia va con otra clave, para que el nombre no quede unido a los votos */
+var PIDA = ls('pida'); if(!PIDA){ PIDA = uid(); ls('pida', PIDA); }
+function miNombre(){ return (ls('asis')||{}).nombre || ''; }
 var EST = {actual:'espera', sombras:[], lideres:{}, grupos:{}, mio:[], mi_grupo:null, contrato:null, firmas:0, votos:0, expectativas:0};
 var CONECTADO = true, EDITA = {};
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
@@ -187,7 +190,7 @@ function consultar(){
     .catch(function(){ CONECTADO = false; });
 }
 function enviar(fila){
-  fila.pid = PID; fila.sala = SALA;
+  fila.pid = fila.pid || PID; fila.sala = SALA;
   if(DEMO){ var r = demoRows(); fila.id = 'd'+Date.now()+Math.random(); fila.creado_en = new Date().toISOString(); r.push(fila);
     localStorage.setItem('accionlab_demo_rows', JSON.stringify(r)); return new Promise(function(ok){ setTimeout(ok, 250); }); }
   return fetch(SUPABASE_URL.replace(/\/$/,'')+'/rest/v1/'+TABLA, {method:'POST',
@@ -201,7 +204,9 @@ var DRAFT = null, SEL = {};
 function guardarBorrador(){ if(!DRAFT) return; var d = {v:{}, sel:SEL}; [].forEach.call(app.querySelectorAll('input[id],textarea[id]'), function(e){ d.v[e.id] = e.type==='checkbox' ? e.checked : e.value; }); ls('draft_'+DRAFT, d); }
 function restaurar(){ if(!DRAFT) return; var d = ls('draft_'+DRAFT); SEL = (d && d.sel) || {};
   if(d && d.v) Object.keys(d.v).forEach(function(id){ var e = document.getElementById(id); if(!e) return; if(e.type==='checkbox') e.checked = !!d.v[id]; else if(!e.value) { e.value = d.v[id]; if(e.oninput) e.oninput(); } });
-  pintarSel(); }
+  pintarSel(); prellenar(); }
+/* el nombre registrado al entrar se propone en los campos de nombre */
+function prellenar(){ var n = miNombre(); if(!n) return; ['nomlider','cl','fn'].forEach(function(id){ var e = document.getElementById(id); if(e && !e.value) e.value = n; }); }
 app.addEventListener('input', guardarBorrador); app.addEventListener('change', guardarBorrador);
 function pintarSel(){ [].forEach.call(app.querySelectorAll('[data-g]'), function(b){ var g = SEL[b.dataset.g]; var v = b.dataset.v;
   b.classList.toggle('on', Array.isArray(g) ? g.indexOf(v)>=0 : String(g)===v); }); if(window.trasElegir) window.trasElegir(); }
@@ -213,7 +218,7 @@ function ta(id, ph, max){ max = max || 400; return '<textarea id="'+id+'" maxlen
 function inp(id, ph, max){ return '<input type="text" id="'+id+'" maxlength="'+(max||120)+'" placeholder="'+esc(ph)+'">'; }
 
 /* ===================== PIEZAS ===================== */
-function estadoHtml(){ return '<div class="estado'+(CONECTADO?'':' off')+'"><i></i>'+(CONECTADO?(DEMO?'Modo de prueba (las respuestas se guardan en este navegador)':'Conectado a la sala'):'Sin conexión: tus respuestas quedan guardadas en este celular')+'</div>'; }
+function estadoHtml(){ return '<div class="estado'+(CONECTADO?'':' off')+'"><i></i>'+(CONECTADO?(DEMO?'Modo de prueba (las respuestas se guardan en este navegador)':'Conectado a la sala'):'Sin conexión: tus respuestas quedan guardadas en este celular')+(miNombre() ? ' · <b>'+esc(miNombre())+'</b>' : '')+'</div>'; }
 function miGrupo(){ return EST.mi_grupo || (ls('reg')||{}).grupo || null; }
 function lider(g){ return (EST.lideres||{})[g] || (EST.lideres||{})[String(g)] || null; }
 function soyLider(){ var g = miGrupo(); var l = g && lider(g); return !!(l && l.pid === PID); }
@@ -229,7 +234,16 @@ function pintar(h){ app.innerHTML = estadoHtml() + h; }
 
 /* ===================== SECCIONES ===================== */
 var R = {};
-R.espera = function(){ DRAFT = null; pintar('<div class="card"><p class="kick">Bienvenida</p><h2>'+esc(LAB.nombre)+'</h2><p class="sub">Esta es la sala digital del laboratorio. Deja esta página abierta: cada actividad se abre aquí cuando el facilitador la habilita.</p><div class="guia">Nadie ve tu nombre en las votaciones: las respuestas son confidenciales.</div></div>'); };
+R.asistencia = function(){ DRAFT = 'asis'; pintar('<div class="card"><p class="kick">Bienvenida</p><h2>'+esc(LAB.nombre)+'</h2><p class="sub">Antes de empezar, registra tu asistencia al laboratorio.</p>'+
+    '<label class="q" for="an">Nombre y apellido</label>'+inp('an','Nombre y apellido', 80)+'<button class="btn" id="goa" onclick="registrarAsistencia()">Entrar a la sala</button><div class="err" id="erra"></div>'+
+    '<div class="guia">Tu nombre queda en la lista de asistencia. Las votaciones siguen siendo anónimas: tu nombre no queda unido a tus votos.</div></div>'); restaurar(); };
+window.registrarAsistencia = function(){ var n = val('an').replace(/\s+/g, ' '), err = document.getElementById('erra'), bt = document.getElementById('goa');
+  if(n.length < 5 || n.split(' ').length < 2) { err.textContent = 'Escribe tu nombre y tu apellido.'; return; }
+  bt.disabled = true; bt.textContent = 'Registrando…';
+  enviar({tipo:'asistencia', grupo:null, nombre:n, datos:{}, pid:PIDA}).then(function(){ ls('asis', {nombre:n}); ls('draft_asis', null); render(true); })
+    .catch(function(e){ bt.disabled = false; bt.textContent = 'Reintentar'; err.textContent = 'No se pudo registrar. Revisa la conexión e inténtalo de nuevo. ('+String(e.message||e).slice(0,60)+')'; }); };
+window.cambiarNombre = function(){ ls('asis', null); render(true); };
+R.espera = function(){ DRAFT = null; pintar('<div class="card"><p class="kick">Bienvenida</p><h2>'+(miNombre() ? 'Hola, '+esc(miNombre().split(' ')[0]) : esc(LAB.nombre))+'</h2><p class="sub">'+(miNombre() ? 'Tu asistencia quedó registrada en <b>'+esc(LAB.nombre)+'</b>. ' : '')+'Esta es la sala digital del laboratorio. Deja esta página abierta: cada actividad se abre aquí cuando el facilitador la habilita.</p><div class="guia">Nadie ve tu nombre en las votaciones: las respuestas son confidenciales.</div>'+(miNombre() ? '<button class="btn sec" onclick="cambiarNombre()">¿No eres '+esc(miNombre().split(' ')[0])+'? Cambiar el nombre</button>' : '')+'</div>'); };
 R.cerrada = function(){ DRAFT = null; pintar(okBig('La sala está cerrada', 'Gracias por tu participación.')); };
 R.fin = function(){ DRAFT = null; pintar(okBig('¡Gracias!', 'Hoy es nuestro Día 0. Sostener lo construido es corresponsabilidad del líder y de todo el equipo.')); };
 
@@ -451,7 +465,9 @@ function render(forzar){
   if(!forzar && firma === ULT){ var e = document.querySelector('.estado'); if(e){ e.className = 'estado'+(CONECTADO?'':' off'); } return; }
   // si alguien está escribiendo, no se repinta la pantalla (salvo cambio de sección)
   var ae = document.activeElement; if(!forzar && ae && /TEXTAREA|INPUT/.test(ae.tagName) && ULT.split('|')[0] === k) return;
-  ULT = firma; window.trasElegir = null; (R[k] || R.espera)(); window.scrollTo(0, 0);
+  ULT = firma; window.trasElegir = null;
+  if(!miNombre() && k !== 'cerrada' && k !== 'fin'){ R.asistencia(); window.scrollTo(0, 0); return; }
+  (R[k] || R.espera)(); window.scrollTo(0, 0);
 }
 var ACT = null;
 function ciclo(){ consultar().then(function(){ if(EST.actual !== ACT){ ACT = EST.actual; EDITA = {}; render(true); } else render(false); }); }

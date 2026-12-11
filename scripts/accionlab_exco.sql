@@ -73,7 +73,7 @@ create policy accionlab_respuestas_insertar on public.accionlab_respuestas
   for insert to anon, authenticated
   with check (
     pid ~ '^[A-Za-z0-9_-]{4,40}$'
-    and tipo in ('expectativa','voto','registro','raiz','circulos','nudges','escalar','contrato','firma','compromiso')
+    and tipo in ('asistencia','expectativa','voto','registro','raiz','circulos','nudges','escalar','contrato','firma','compromiso')
     and (grupo is null or grupo in (1, 2))
     and (nombre is null or char_length(nombre) <= 80)
     and pg_column_size(datos) < 40000
