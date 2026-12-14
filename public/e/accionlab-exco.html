@@ -79,7 +79,7 @@ footer{max-width:640px;margin:0 auto;padding:0 16px 30px;color:var(--muted);font
 <main id="app"></main>
 <footer>Experiencia del colaborador EXCO 2026 · Tus votos y respuestas son confidenciales.</footer>
 <script>
-/* ===== Contrato en Word (.docx), compartido por el tablero y los celulares =====
+/* ===== Word (.docx) armado en el navegador: plan de acción y contratos individuales (tablero y celulares) =====
    La firma es el nombre escrito: se muestra en letra manuscrita sobre la línea. */
 var FUENTE_FIRMA = "'Segoe Script','Brush Script MT','Lucida Handwriting','Snell Roundhand',cursive";
 
@@ -99,11 +99,22 @@ var DOCX = (function(){
   function nuevo(){ var body = '';
     var api = {
       r: function(t, o){ o = o || {}; var f = o.f || 'Calibri'; return '<w:r><w:rPr><w:rFonts w:ascii="'+f+'" w:hAnsi="'+f+'" w:cs="'+f+'"/>'+(o.b?'<w:b/>':'')+(o.i?'<w:i/>':'')+(o.c?'<w:color w:val="'+o.c+'"/>':'')+'<w:sz w:val="'+(o.sz||22)+'"/></w:rPr><w:t xml:space="preserve">'+x(t)+'</w:t></w:r>'; },
-      p: function(runs, o){ o = o || {}; return '<w:p><w:pPr>'+(o.linea?'<w:pBdr><w:top w:val="single" w:sz="6" w:space="1" w:color="333333"/></w:pBdr>':'')+'<w:spacing w:before="'+(o.antes||0)+'" w:after="'+(o.despues == null ? 120 : o.despues)+'"/>'+(o.sangria?'<w:ind w:left="'+o.sangria+'" w:hanging="300"/>':'')+(o.al?'<w:jc w:val="'+o.al+'"/>':'')+'</w:pPr>'+(runs||'')+'</w:p>'; },
+      p: function(runs, o){ o = o || {}; return '<w:p><w:pPr>'+(o.linea?'<w:pBdr><w:top w:val="single" w:sz="6" w:space="1" w:color="333333"/></w:pBdr>':'')+'<w:spacing w:before="'+(o.antes||0)+'" w:after="'+(o.despues == null ? 120 : o.despues)+'"/>'+(o.sangria?'<w:ind w:left="'+o.sangria+'"'+(o.colgante?' w:hanging="300"':'')+'/>':'')+(o.al?'<w:jc w:val="'+o.al+'"/>':'')+'</w:pPr>'+(runs||'')+'</w:p>'; },
       tabla: function(celdas, cols){ var w = Math.floor(9360/cols), h = '<w:tbl><w:tblPr><w:tblW w:w="'+(w*cols)+'" w:type="dxa"/><w:jc w:val="center"/><w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="200" w:type="dxa"/><w:right w:w="200" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>';
         for(var i=0;i<cols;i++) h += '<w:gridCol w:w="'+w+'"/>'; h += '</w:tblGrid>';
         for(var f=0; f<celdas.length; f+=cols){ h += '<w:tr><w:trPr><w:cantSplit/></w:trPr>'; for(var j=0;j<cols;j++){ h += '<w:tc><w:tcPr><w:tcW w:w="'+w+'" w:type="dxa"/></w:tcPr>'+(celdas[f+j] || '<w:p/>')+'</w:tc>'; } h += '</w:tr>'; }
         return h + '</w:tbl>' + api.p('', {despues:0}); },
+      /* tabla con bordes: primera fila de encabezado; celda = texto, null (pendiente) o [principal, detalle] */
+      grid: function(filas, anchos){ var tot = anchos.reduce(function(a, b){ return a + b; }, 0);
+        var h = '<w:tbl><w:tblPr><w:tblW w:w="'+tot+'" w:type="dxa"/><w:tblBorders>'+['top','left','bottom','right','insideH','insideV'].map(function(b){ return '<w:'+b+' w:val="single" w:sz="4" w:space="0" w:color="C9D3DF"/>'; }).join('')+'</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>'+anchos.map(function(w){ return '<w:gridCol w:w="'+w+'"/>'; }).join('')+'</w:tblGrid>';
+        filas.forEach(function(f, i){ h += '<w:tr>'+(i === 0 ? '<w:trPr><w:tblHeader/></w:trPr>' : '<w:trPr><w:cantSplit/></w:trPr>')+f.map(function(v, j){ var cel;
+            if(i === 0) cel = api.p(api.r(v || '', {b:1, c:'FFFFFF', sz:20}), {despues:0});
+            else if(v === null || v === undefined) cel = api.p(api.r('pendiente', {i:1, c:'94A3B8', sz:20}), {despues:0});
+            else if(typeof v === 'string') cel = api.p(api.r(v, {b: j === 0 ? 1 : 0, sz:20, c: j === 0 ? '003A78' : null}), {despues:0});
+            else cel = String(v[0]).split('\n').map(function(l){ return api.p(api.r(l, {sz:20}), {despues:0}); }).join('') + (v[1] ? api.p(api.r(v[1], {sz:17, c:'6B6B6B'}), {antes:40, despues:0}) : '');
+            return '<w:tc><w:tcPr><w:tcW w:w="'+anchos[j]+'" w:type="dxa"/>'+(i === 0 ? '<w:shd w:val="clear" w:color="auto" w:fill="003A78"/>' : (j === 0 ? '<w:shd w:val="clear" w:color="auto" w:fill="F1F6FB"/>' : ''))+'</w:tcPr>'+cel+'</w:tc>'; }).join('')+'</w:tr>'; });
+        return h + '</w:tbl>' + api.p('', {despues:0}); },
+      salto: function(){ return '<w:p><w:r><w:br w:type="page"/></w:r></w:p>'; },
       add: function(xml){ body += xml; },
       blob: function(){
         var doc = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>'+body+
@@ -116,20 +127,22 @@ var DOCX = (function(){
   return {nuevo: nuevo};
 })();
 
-/* contrato conductual en Word. c = datos del contrato; corresp = [{nombre}] o null */
-function contratoDocx(c, corresp){
+/* contratos conductuales individuales en Word: uno por página. c = {nombre, area, fecha, items:[{causa, circulo, compromiso}]} */
+var CIRC_N = {controlo:'Controlo', influyo:'Influyo', escalo:'Escalo', personal:'Compromiso personal'};
+function contratosDocx(lista){
   var d = DOCX.nuevo(), A = '003A78';
-  d.add(d.p(d.r('Contrato conductual · AcciónLab EXCO', {b:1, c:A, sz:32}), {despues:60}));
-  d.add(d.p(d.r(c.area || '', {c:'5D7286', sz:22}), {despues:280}));
-  d.add(d.p(d.r('Yo, ')+d.r(c.lider, {b:1})+d.r(', en corresponsabilidad con todo el equipo de ')+d.r(c.area, {b:1})+d.r(', me comprometo a liderar el cumplimiento de las acciones que construimos en AcciónLab EXCO. Como equipo nos comprometemos a:'), {despues:160}));
-  (c.acuerdos||[]).forEach(function(a, i){ d.add(d.p(d.r((i+1)+'.  ', {b:1, c:A})+d.r(a), {sangria:360, despues:100})); });
-  d.add(d.p(d.r('Revisaremos el avance juntos en el día 30 (nudges), el día 60 (hábitos) y el día 120 (pulso de abril).'), {antes:120}));
-  d.add(d.p(d.r('Ciudad de Panamá, '+(c.fecha||'')+'.'), {despues:360}));
-  var celda = function(nombre, rol){ return d.p(d.r(nombre, {f:'Segoe Script', c:'0B2A4A', sz:26}), {al:'center', antes:240, despues:0}) + d.p(d.r(nombre, {b:1}), {linea:1, al:'center', despues:0}) + d.p(d.r(rol, {c:'6B6B6B', sz:18}), {al:'center', despues:200}); };
-  d.add(d.tabla(['', celda(c.lider, 'Líder del área'), ''], 3));
-  if(corresp && corresp.length){
-    d.add(d.p(d.r('Corresponsables ('+corresp.length+')', {b:1, c:A, sz:24}), {antes:240, despues:160}));
-    d.add(d.tabla(corresp.map(function(f){ return celda(f.nombre, 'Corresponsable'); }), 3)); }
+  lista.forEach(function(c, k){ if(k) d.add(d.salto());
+    d.add(d.p(d.r('Contrato conductual individual · AcciónLab EXCO', {b:1, c:A, sz:30}), {despues:60}));
+    d.add(d.p(d.r(c.area || '', {c:'5D7286', sz:22}), {despues:280}));
+    d.add(d.p(d.r('Yo, ')+d.r(c.nombre, {b:1})+d.r(', del equipo de ')+d.r(c.area, {b:1})+d.r(', me comprometo con las acciones que construimos en AcciónLab EXCO, desde mi rol:'), {despues:200}));
+    (c.items||[]).forEach(function(x, i){
+      d.add(d.p(d.r((i+1)+'. Causa raíz: ', {b:1, c:A})+d.r(x.causa), {sangria:300, despues:40}));
+      d.add(d.p(d.r('Mi círculo: ', {b:1})+d.r(CIRC_N[x.circulo] || x.circulo || ''), {sangria:300, despues:40}));
+      d.add(d.p(d.r('Me comprometo a: ', {b:1})+d.r(x.compromiso), {sangria:300, despues:200})); });
+    d.add(d.p(d.r('Revisaremos el avance en el día 30 (nudges), el día 60 (hábitos) y el día 120 (pulso de abril).'), {antes:80}));
+    d.add(d.p(d.r('Ciudad de Panamá, '+(c.fecha||'')+'.'), {despues:360}));
+    var celda = d.p(d.r(c.nombre, {f:'Segoe Script', c:'0B2A4A', sz:26}), {al:'center', antes:240, despues:0}) + d.p(d.r(c.nombre, {b:1}), {linea:1, al:'center', despues:0}) + d.p(d.r('Firma', {c:'6B6B6B', sz:18}), {al:'center', despues:200});
+    d.add(d.tabla(['', celda, ''], 3)); });
   return d.blob();
 }
 function bajarBlob(blob, nombre){ var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000); }
@@ -166,31 +179,31 @@ function estadoDesde(rows, ctrl){   /* misma lógica que la función accionlab_e
   var ult = {}; rows.forEach(function(r){ ult[r.pid+'|'+r.tipo] = r; });
   var U = Object.keys(ult).map(function(k){ return ult[k]; });
   var cnt = {}; U.filter(function(r){ return r.tipo==='voto'; }).forEach(function(r){ ((r.datos||{}).prioritarias||[]).forEach(function(n){ cnt[n]=(cnt[n]||0)+1; }); });
-  var top = Object.keys(cnt).map(Number).sort(function(a,b){ return (cnt[b]-cnt[a]) || (a-b); }).slice(0,3);
+  var top = Object.keys(cnt).map(Number).sort(function(a,b){ return (cnt[b]-cnt[a]) || (a-b); }).slice(0,2);
   var lid = {}, grp = {}, mig = null, con = null, fir = {};
   rows.forEach(function(r){
     if(r.tipo==='registro' && (r.datos||{}).lider) lid[r.grupo] = {pid:r.pid, nombre:r.nombre};
     if(['raiz','circulos','nudges','escalar'].indexOf(r.tipo)>=0) grp[r.grupo+'|'+r.tipo] = r.datos;
-    if(r.tipo==='registro' && r.pid===PID) mig = r.grupo;
+    if(r.tipo==='registro' && r.pid===PIDA) mig = r.grupo;
     if(r.tipo==='contrato') con = r.datos;
     if(r.tipo==='firma') fir[r.pid] = 1;
   });
-  return {actual: ctrl.actual || 'espera', sombras: (ctrl.sombras && ctrl.sombras.length===3) ? ctrl.sombras : top,
+  return {actual: ctrl.actual || 'espera', sombras: (ctrl.sombras && ctrl.sombras.length===2) ? ctrl.sombras : top,
     votos: U.filter(function(r){ return r.tipo==='voto'; }).length, expectativas: U.filter(function(r){ return r.tipo==='expectativa'; }).length,
-    lideres: lid, grupos: grp, mio: U.filter(function(r){ return r.pid===PID; }).map(function(r){ return r.tipo; }),
+    lideres: lid, grupos: grp, mio: U.filter(function(r){ return r.pid===PIDA; }).map(function(r){ return r.tipo; }),
     mi_grupo: mig, contrato: con, firmas: Object.keys(fir).length};
 }
 function consultar(){
   if(DEMO){ EST = estadoDesde(demoRows(), demoCtrl()); CONECTADO = true; return Promise.resolve(); }
   return fetch(SUPABASE_URL.replace(/\/$/,'')+'/rest/v1/rpc/accionlab_estado', {method:'POST',
       headers:{'apikey':SUPABASE_KEY,'Authorization':'Bearer '+SUPABASE_KEY,'Content-Type':'application/json'},
-      body: JSON.stringify({p_sala: SALA, p_pid: PID})})
+      body: JSON.stringify({p_sala: SALA, p_pid: PIDA})})
     .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
     .then(function(j){ if(j && !j.error){ EST = j; EST.lideres = EST.lideres || {}; EST.grupos = EST.grupos || {}; EST.mio = EST.mio || []; EST.sombras = EST.sombras || []; } CONECTADO = true; })
     .catch(function(){ CONECTADO = false; });
 }
 function enviar(fila){
-  fila.pid = fila.pid || PID; fila.sala = SALA;
+  fila.pid = fila.pid || ((fila.tipo === 'voto' || fila.tipo === 'expectativa') ? PID : PIDA); fila.sala = SALA;
   if(DEMO){ var r = demoRows(); fila.id = 'd'+Date.now()+Math.random(); fila.creado_en = new Date().toISOString(); r.push(fila);
     localStorage.setItem('accionlab_demo_rows', JSON.stringify(r)); return new Promise(function(ok){ setTimeout(ok, 250); }); }
   return fetch(SUPABASE_URL.replace(/\/$/,'')+'/rest/v1/'+TABLA, {method:'POST',
@@ -221,9 +234,9 @@ function inp(id, ph, max){ return '<input type="text" id="'+id+'" maxlength="'+(
 function estadoHtml(){ return '<div class="estado'+(CONECTADO?'':' off')+'"><i></i>'+(CONECTADO?(DEMO?'Modo de prueba (las respuestas se guardan en este navegador)':'Conectado a la sala'):'Sin conexión: tus respuestas quedan guardadas en este celular')+(miNombre() ? ' · <b>'+esc(miNombre())+'</b>' : '')+'</div>'; }
 function miGrupo(){ return EST.mi_grupo || (ls('reg')||{}).grupo || null; }
 function lider(g){ return (EST.lideres||{})[g] || (EST.lideres||{})[String(g)] || null; }
-function soyLider(){ var g = miGrupo(); var l = g && lider(g); return !!(l && l.pid === PID); }
+function soyLider(){ var g = miGrupo(); var l = g && lider(g); return !!(l && l.pid === PIDA); }
 function grupoBox(){ var g = miGrupo(); if(!g) return ''; var l = lider(g);
-  return '<div class="grupo-box"><span>Estás en el <b>Grupo '+g+'</b></span><span class="tag">'+(l ? (l.pid===PID ? 'Eres líder' : 'Líder: '+esc((l.nombre||'asignado').split(' ')[0])) : 'Sin líder')+'</span></div>'; }
+  return '<div class="grupo-box"><span>Estás en el <b>Grupo '+g+'</b></span><span class="tag">'+(l ? (l.pid===PIDA ? 'Eres líder' : 'Líder: '+esc((l.nombre||'asignado').split(' ')[0])) : 'Sin líder')+'</span></div>'; }
 function sombraN(n){ return LAB.sombras[n-1] || ''; }
 function sombrasElegidas(){ return (EST.sombras||[]).map(Number).filter(function(n){ return n>=1 && n<=5; }); }
 function grp(tipo){ var g = miGrupo(); return g ? (EST.grupos||{})[g+'|'+tipo] || null : null; }
@@ -250,23 +263,22 @@ R.fin = function(){ DRAFT = null; pintar(okBig('¡Gracias!', 'Hoy es nuestro Dí
 R.expectativa = function(){
   if(hecho('expectativa') && !EDITA.expectativa){ DRAFT = null; pintar(okBig('¡Gracias!', 'Tu palabra ya está en la nube de la sala.', '<button class="btn sec" onclick="EDITA.expectativa=1;render(true)">Cambiar mi palabra</button>')); return; }
   DRAFT = 'expectativa';
-  pintar('<div class="card"><p class="kick">La voz de todos</p><h2>En una palabra, ¿cuál es tu expectativa en el espacio de hoy?</h2>'+inp('pal','Escribe una palabra', 30)+
+  pintar('<div class="card"><p class="kick">La voz de todos</p><h2>¿Qué significa para ti tener una gran experiencia en el Banco?</h2><p class="sub">Respóndelo en una palabra.</p>'+inp('pal','Escribe una palabra', 30)+
     '<button class="btn" id="go" onclick="enviarSeccion(\'expectativa\')">Enviar</button><div class="err" id="err"></div></div>'); restaurar(); };
 
 R.votacion = function(){
   if(hecho('voto') && !EDITA.voto){ DRAFT = null; pintar(okBig('¡Voto registrado!', 'En la pantalla verán qué sombras ganaron.', '<button class="btn sec" onclick="EDITA.voto=1;render(true)">Cambiar mi voto</button>')); return; }
   DRAFT = 'voto';
   var luces = LAB.luces.map(function(t,i){ return '<button type="button" class="opt luz" data-g="luz" data-v="'+(i+1)+'" onclick="elegir(this)"><span class="num">L'+(i+1)+'</span><span>“'+esc(t)+'”</span></button>'; }).join('');
-  var som = function(g, multi){ return LAB.sombras.map(function(t,i){ return '<button type="button" class="opt som" data-g="'+g+'" data-v="'+(i+1)+'" onclick="elegir(this'+(multi?',true,3':'')+')"><span class="num">S'+(i+1)+'</span><span>“'+esc(t)+'”</span></button>'; }).join(''); };
-  pintar('<div class="card"><p class="kick">Votación anónima · 3 votos</p><h2>Votamos nuestras luces y sombras</h2><p class="sub">Mira el número de cada afirmación en la pantalla y márcalo aquí.</p>'+
+  var som = LAB.sombras.map(function(t,i){ return '<button type="button" class="opt som" data-g="pri" data-v="'+(i+1)+'" onclick="elegir(this,true,2)"><span class="num">S'+(i+1)+'</span><span>“'+esc(t)+'”</span></button>'; }).join('');
+  pintar('<div class="card"><p class="kick">Votación anónima · individual</p><h2>Votamos nuestras luces y sombras</h2><p class="sub">Mira el número de cada afirmación en la pantalla y márcalo aquí.</p>'+
     '<label class="q">1. Luz que protegemos</label><p class="ayuda">¿Qué diferenciador del equipo defendemos? Elige una.</p><div class="opts">'+luces+'</div>'+
-    '<label class="q" for="luz_por">¿Por qué esa?</label>'+ta('luz_por','Cuéntanos en pocas palabras', 300)+
-    '<label class="q">2. Sombra que más nos sorprende</label><p class="ayuda">¿Qué resultado llama más tu atención o no esperabas? Elige una.</p><div class="opts">'+som('sor', false)+'</div>'+
-    '<label class="q" for="sor_por">¿Por qué te sorprende?</label>'+ta('sor_por','Cuéntanos en pocas palabras', 300)+
-    '<label class="q">3. Las 3 sombras que queremos trabajar</label><p class="ayuda">Elige exactamente tres. <b id="n3">0 de 3</b></p><div class="opts">'+som('pri', true)+'</div>'+
-    (LAB.sal ? '<div class="guia"><b>Temas salariales:</b> son decisiones corporativas; no entran en esta votación y los retomamos al cierre como compromiso personal.</div>' : '')+
+    '<label class="q" for="luz_por">¿Por qué esa? (opcional)</label>'+ta('luz_por','Cuéntanos en pocas palabras', 300)+
+    '<label class="q">2. Las 2 sombras prioritarias</label><p class="ayuda">¿Cuáles 2 elegimos trabajar en conjunto? Elige las que el equipo sí pueda mover en los próximos 4 meses. <b id="n3">0 de 2</b></p><div class="opts">'+som+'</div>'+
+    (LAB.sal ? '<div class="guia"><b>Temas salariales:</b> son decisiones corporativas; no entran en esta votación y se retoman en tu contrato individual, desde el círculo de compromiso personal.</div>' : '')+
+    '<div class="guia"><b>Los planes se complementan:</b> los dos grupos trabajan las mismas 2 sombras, cada uno con su propia mirada.</div>'+
     '<button class="btn" id="go" onclick="enviarSeccion(\'voto\')">Enviar mi voto</button><div class="err" id="err"></div></div>');
-  window.trasElegir = function(){ var e = document.getElementById('n3'); if(e) e.textContent = ((SEL.pri||[]).length)+' de 3'; };
+  window.trasElegir = function(){ var e = document.getElementById('n3'); if(e) e.textContent = ((SEL.pri||[]).length)+' de 2'; };
   restaurar(); };
 
 R.grupos = function(){
@@ -275,7 +287,7 @@ R.grupos = function(){
     pintar(grupoBox()+'<div class="card"><p class="kick">Trabajo en grupos</p><h2>Ya estás en el Grupo '+g+'</h2><p class="sub">'+(soyLider() ? 'Eres el líder: tú diligencias los formularios del grupo mientras todos conversan.' : (l ? 'Tu líder diligencia los formularios; aquí verás lo que vayan guardando.' : 'Tu grupo todavía no tiene líder. Si te toca diligenciar, márcate como líder.'))+'</p>'+
       '<button class="btn sec" onclick="EDITA.grupos=1;render(true)">Cambiar de grupo o marcarme como líder</button></div>'); return; }
   DRAFT = 'registro';
-  pintar('<div class="card"><p class="kick">Trabajo en grupos</p><h2>¿En qué grupo estás?</h2><p class="sub">El facilitador divide la sala en dos grupos. Cada grupo tiene un líder que diligencia el formulario, un moderador y un expositor.</p>'+
+  pintar('<div class="card"><p class="kick">Trabajo en grupos</p><h2>¿En qué grupo estás?</h2><p class="sub">El facilitador divide la sala en dos grupos. Cada grupo tiene un líder que diligencia el formulario, un moderador que garantiza que todos participen y los participantes, que construyen la información.</p>'+
     '<div class="seg">'+[1,2].map(function(n){ return '<button type="button" class="opt" data-g="grupo" data-v="'+n+'" onclick="elegir(this)">Grupo '+n+'</button>'; }).join('')+'</div>'+
     '<label class="check"><input type="checkbox" id="eslider" onchange="document.getElementById(\'nl\').style.display=this.checked?\'\':\'none\'"> Soy el líder: diligencio el formulario del grupo</label>'+
     '<div id="nl" style="display:none"><label class="q" for="nomlider">Tu nombre (aparece como líder del grupo)</label>'+inp('nomlider','Nombre y apellido', 60)+'</div>'+
@@ -288,14 +300,14 @@ function lecturaGrupo(tipo, titulo, cuerpo){
   pintar(grupoBox()+'<div class="card"><p class="kick">'+titulo+'</p><h2>'+(d ? 'Esto guardó tu grupo' : 'Tu líder está diligenciando')+'</h2><p class="sub">'+(l ? 'Participa en la conversación: el líder registra lo que acuerdan.' : 'Tu grupo todavía no tiene líder. Si te toca diligenciar, márcate como líder en “Trabajo en grupos”.')+'</p>'+
     (d ? '<div class="lectura">'+cuerpo(d)+'</div>' : '')+(l ? '' : '<button class="btn sec" onclick="EDITA.grupos=1;R.grupos()">Ser el líder del grupo</button>')+'</div>');
 }
-function encabezadoSombra(i, n, extra){ return '<div class="sombra-h"><b>S'+n+' · Sombra '+(i+1)+' de 3</b><br>“'+esc(sombraN(n))+'”'+(extra||'')+'</div>'; }
+function encabezadoSombra(i, n, extra){ return '<div class="sombra-h"><b>S'+n+' · Sombra '+(i+1)+' de 2</b><br>“'+esc(sombraN(n))+'”'+(extra||'')+'</div>'; }
 
 R.raiz = function(){
   if(necesitaGrupo()) return;
-  var S3 = sombrasElegidas();
+  var S3 = sombrasElegidas().slice(0, 2);
   if(!soyLider()){ DRAFT = null; lecturaGrupo('raiz', 'Causa raíz', function(d){ return (d.items||[]).map(function(x){ return '<div class="fila"><div class="et">S'+x.sombra+' · '+esc(sombraN(x.sombra))+'</div>'+(x.pq||[]).map(function(p,k){ return '¿Por qué? '+(k+1)+': '+esc(p); }).join('<br>')+'<br><b>Causa raíz:</b> '+esc(x.causa)+'</div>'; }).join(''); }); return; }
   if(grp('raiz') && !EDITA.raiz){ DRAFT = null; resumenLider('raiz'); return; }
-  if(S3.length < 3){ DRAFT = null; pintar(grupoBox()+'<div class="card"><h2>Esperando las 3 sombras</h2><p class="sub">Cuando termine la votación aparecen aquí las 3 sombras elegidas.</p></div>'); return; }
+  if(S3.length < 2){ DRAFT = null; pintar(grupoBox()+'<div class="card"><h2>Esperando las 2 sombras</h2><p class="sub">Cuando termine la votación aparecen aquí las 2 sombras elegidas.</p></div>'); return; }
   DRAFT = 'raiz_'+S3.join('');
   var prev = grp('raiz');
   pintar(grupoBox()+'<div class="card"><p class="kick">Líder · Causa raíz</p><h2>Del síntoma a la raíz: 3 porqués por sombra</h2>'+
@@ -304,7 +316,7 @@ R.raiz = function(){
       '<label class="q" for="pb'+i+'">La problemática, en palabras del grupo</label>'+ta('pb'+i,'Qué pasa en el área (el hecho concreto)', 300)+
       [0,1,2].map(function(k){ return '<label class="q" for="pq'+i+'_'+k+'">¿Por qué? '+(k+1)+'</label>'+ta('pq'+i+'_'+k, k===0?'Porque…':'Y eso, ¿por qué pasa?', 300); }).join('')+
       '<label class="q" for="cr'+i+'">Causa raíz</label>'+ta('cr'+i,'El origen real que podemos trabajar', 300)+'</div>'; }).join('')+
-    '<button class="btn" id="go" onclick="enviarSeccion(\'raiz\')">Guardar las 3 causas raíz</button><div class="err" id="err"></div></div>');
+    '<button class="btn" id="go" onclick="enviarSeccion(\'raiz\')">Guardar las 2 causas raíz</button><div class="err" id="err"></div></div>');
   restaurar();
   if(prev) (prev.items||[]).forEach(function(x, i){ var set = function(id, v){ var e = document.getElementById(id); if(e && !e.value){ e.value = v || ''; if(e.oninput) e.oninput(); } };
     set('pb'+i, x.problema); (x.pq||[]).forEach(function(p,k){ set('pq'+i+'_'+k, p); }); set('cr'+i, x.causa); });
@@ -313,35 +325,16 @@ R.raiz = function(){
 function itemsRaiz(){ var d = grp('raiz'); return d ? (d.items||[]) : []; }
 function circ(k){ for(var i=0;i<CIRCULOS.length;i++) if(CIRCULOS[i].k===k) return CIRCULOS[i]; return {n:k||''}; }
 
-R.circulos = function(){
-  if(necesitaGrupo()) return;
-  if(!soyLider()){ DRAFT = null; lecturaGrupo('circulos', 'Círculos de acción', function(d){ return (d.items||[]).map(function(x){ return '<div class="fila"><div class="et">S'+x.sombra+' · '+esc(x.causa)+'</div><b>'+esc(circ(x.circulo).n)+'</b>: '+esc((x.razones||{})[x.circulo])+'</div>'; }).join(''); }); return; }
-  var it = itemsRaiz();
-  if(!it.length){ DRAFT = null; pintar(grupoBox()+'<div class="card"><h2>Primero, las causas raíz</h2><p class="sub">Este paso trae las 3 causas raíz que guardó el grupo. Todavía no hay causas guardadas.</p></div>'); return; }
-  if(grp('circulos') && !EDITA.circulos){ DRAFT = null; resumenLider('circulos'); return; }
-  DRAFT = 'circulos';
-  pintar(grupoBox()+'<div class="card"><p class="kick">Líder · Círculos de acción</p><h2>Ubiquen cada causa en su círculo</h2>'+
-    '<div class="guia">'+CIRCULOS.map(function(c){ return '<b>'+c.n+':</b> '+esc(c.d); }).join('<br>')+'</div>'+
-    it.map(function(x, i){ return '<div class="bloque">'+encabezadoSombra(i, x.sombra, '<br><b>Causa raíz:</b> '+esc(x.causa))+
-      '<label class="q">¿En qué círculo está?</label><div class="opts">'+CIRCULOS.map(function(c, j){ return '<button type="button" class="opt circ" data-g="c'+i+'" data-v="'+c.k+'" onclick="elegir(this)"><span class="num">'+(j+1)+'</span><span><b>'+c.n+'</b></span></button>'; }).join('')+'</div>'+
-      CIRCULOS.map(function(c){ return '<label class="q" for="r'+i+'_'+c.k+'" id="lr'+i+'_'+c.k+'">'+c.n+': ¿por qué sí o por qué no?</label>'+ta('r'+i+'_'+c.k,'Por qué lo elegimos o por qué lo descartamos', 250); }).join('')+'</div>'; }).join('')+
-    '<button class="btn" id="go" onclick="enviarSeccion(\'circulos\')">Guardar los círculos</button><div class="err" id="err"></div></div>');
-  window.trasElegir = function(){ it.forEach(function(x, i){ CIRCULOS.forEach(function(c){ var l = document.getElementById('lr'+i+'_'+c.k); if(l) l.textContent = c.n + (SEL['c'+i]===c.k ? ': ¿por qué lo elegimos?' : (SEL['c'+i] ? ': ¿por qué lo descartamos?' : ': ¿por qué sí o por qué no?')); }); }); };
-  restaurar();
-};
-
-function itemsCirc(){ var d = grp('circulos'), it = itemsRaiz(); return it.map(function(x, i){ var c = d && d.items && d.items[i]; return {sombra:x.sombra, causa:x.causa, circulo: c ? c.circulo : ''}; }); }
-
 R.nudges = function(){
   if(necesitaGrupo()) return;
-  if(!soyLider()){ DRAFT = null; lecturaGrupo('nudges', 'Nudges', function(d){ return (d.items||[]).map(function(x){ return '<div class="fila"><div class="et">S'+x.sombra+' · '+esc(circ(x.circulo).n)+'</div><b>Nudge:</b> '+esc(x.nudge)+'<br><b>Señal de éxito:</b> '+esc(x.senal)+'</div>'; }).join(''); }); return; }
-  var it = itemsCirc();
-  if(!it.length){ DRAFT = null; pintar(grupoBox()+'<div class="card"><h2>Primero, las causas raíz</h2><p class="sub">Este paso trae las causas y sus círculos. Todavía no hay causas guardadas.</p></div>'); return; }
+  if(!soyLider()){ DRAFT = null; lecturaGrupo('nudges', 'Nudges', function(d){ return (d.items||[]).map(function(x){ return '<div class="fila"><div class="et">S'+x.sombra+' · '+esc(x.causa)+'</div><b>Nudge:</b> '+esc(x.nudge)+'<br><b>Señal de éxito:</b> '+esc(x.senal)+'</div>'; }).join(''); }); return; }
+  var it = itemsRaiz();
+  if(!it.length){ DRAFT = null; pintar(grupoBox()+'<div class="card"><h2>Primero, las causas raíz</h2><p class="sub">Este paso trae las 2 causas raíz que guardó el grupo. Todavía no hay causas guardadas.</p></div>'); return; }
   if(grp('nudges') && !EDITA.nudges){ DRAFT = null; resumenLider('nudges'); return; }
   DRAFT = 'nudges';
-  pintar(grupoBox()+'<div class="card"><p class="kick">Líder · Nudges</p><h2>Diseñen un nudge por causa</h2>'+
+  pintar(grupoBox()+'<div class="card"><p class="kick">Líder · Nudges</p><h2>Diseñen un nudge por cada causa raíz</h2>'+
     '<div class="guia"><b>Un buen nudge es</b> fácil, atractivo, social y oportuno: un ajuste pequeño que hace más fácil el comportamiento deseado, sin presupuesto ni permisos complejos. <b>Prueba:</b> si necesita un permiso complejo o un gran presupuesto, háganlo más simple.</div>'+
-    it.map(function(x, i){ return '<div class="bloque">'+encabezadoSombra(i, x.sombra, '<br><b>Causa raíz:</b> '+esc(x.causa)+(x.circulo ? ' <span class="pill">'+esc(circ(x.circulo).n)+'</span>' : ''))+
+    it.map(function(x, i){ return '<div class="bloque">'+encabezadoSombra(i, x.sombra, '<br><b>Causa raíz:</b> '+esc(x.causa))+
       '<label class="q" for="np'+i+'">1. Problemática</label>'+ta('np'+i,'Qué pasa hoy (la causa raíz en el día a día)', 250)+
       '<label class="q" for="nb'+i+'">2. Barrera real</label>'+ta('nb'+i,'Qué impide que se haga lo deseado', 250)+
       '<label class="q" for="nn'+i+'">3. Diseño del nudge</label>'+ta('nn'+i,'El empujón pequeño: qué, cuándo y quién', 300)+
@@ -357,100 +350,111 @@ R.escalar = function(){
   if(necesitaGrupo()) return;
   if(!soyLider()){ DRAFT = null; lecturaGrupo('escalar', 'Escalera 30-60-120', function(d){ return (d.planes||[]).map(function(p){ return '<div class="fila"><div class="et">S'+p.sombra+' · Nudge: '+esc(p.nudge)+'</div><b>60 días:</b> '+esc(p.d60.accion)+' (responsable: '+esc(p.d60.resp)+')<br><b>120 días:</b> '+esc(p.d120.accion)+' (responsable: '+esc(p.d120.resp)+')</div>'; }).join(''); }); return; }
   var it = itemsNudge();
-  if(!it.length){ DRAFT = null; pintar(grupoBox()+'<div class="card"><h2>Primero, los nudges</h2><p class="sub">Este paso trae los 3 nudges del grupo. Todavía no hay nudges guardados.</p></div>'); return; }
+  if(!it.length){ DRAFT = null; pintar(grupoBox()+'<div class="card"><h2>Primero, los nudges</h2><p class="sub">Este paso trae los 2 nudges del grupo. Todavía no hay nudges guardados.</p></div>'); return; }
   if(grp('escalar') && !EDITA.escalar){ DRAFT = null; resumenLider('escalar'); return; }
   DRAFT = 'escalar';
   var plan = function(i, d, tit){ return '<h3 style="margin-top:10px">'+tit+'</h3><label class="q" for="a'+d+'_'+i+'">Acción concreta</label>'+ta('a'+d+'_'+i,'Qué haremos', 250)+
     '<label class="q" for="s'+d+'_'+i+'">Señal de que funciona</label>'+inp('s'+d+'_'+i,'Lo que veremos si funciona', 160)+
     '<label class="q" for="r'+d+'_'+i+'">Responsable</label>'+inp('r'+d+'_'+i,'Rol o equipo responsable', 80); };
-  pintar(grupoBox()+'<div class="card"><p class="kick">Líder · Escalera 30-60-120</p><h2>Escalen 2 nudges a 60 y 120 días</h2>'+
+  pintar(grupoBox()+'<div class="card"><p class="kick">Líder · Escalera 30-60-120</p><h2>Escalen los 2 nudges a 60 y 120 días</h2>'+
     '<div class="guia"><b>30 días:</b> el nudge (gesto visible). <b>60 días:</b> hábito del equipo, con frecuencia, dueño y señal. <b>120 días:</b> práctica instalada en procesos y medible en el pulso de abril.</div>'+
-    '<label class="q">Elijan los 2 nudges de mayor impacto</label><div class="opts">'+it.map(function(x, i){ return '<button type="button" class="opt" data-g="eleg" data-v="'+i+'" onclick="elegir(this,true,2)"><span class="num" style="background:var(--az)">'+(i+1)+'</span><span><b>S'+x.sombra+'</b> · '+esc(x.nudge)+'<small>'+esc(x.causa)+'</small></span></button>'; }).join('')+'</div>'+
-    it.map(function(x, i){ return '<div class="bloque" id="pl'+i+'" style="display:none">'+encabezadoSombra(i, x.sombra, '<br><b>Nudge (30 días):</b> '+esc(x.nudge))+plan(i, 60, '60 días · hábito del equipo')+plan(i, 120, '120 días · práctica instalada')+'</div>'; }).join('')+
+    it.map(function(x, i){ return '<div class="bloque" id="pl'+i+'">'+encabezadoSombra(i, x.sombra, '<br><b>Nudge (30 días):</b> '+esc(x.nudge))+plan(i, 60, '60 días · hábito del equipo')+plan(i, 120, '120 días · práctica instalada')+'</div>'; }).join('')+
     '<button class="btn" id="go" onclick="enviarSeccion(\'escalar\')">Guardar los planes</button><div class="err" id="err"></div></div>');
-  window.trasElegir = function(){ it.forEach(function(x, i){ var b = document.getElementById('pl'+i); if(b) b.style.display = (SEL.eleg||[]).indexOf(String(i))>=0 ? '' : 'none'; }); };
   restaurar();
 };
 
+/* Conectamos miradas: el resumen integrado del grupo, para que el líder lo presente */
+R.miradas = function(){ DRAFT = null; var g = miGrupo(), gs = g ? [g] : [1,2];
+  var bloqueG = function(gg){ var r = (EST.grupos||{})[gg+'|raiz'], n = (EST.grupos||{})[gg+'|nudges'], e = (EST.grupos||{})[gg+'|escalar'], l = lider(gg);
+    if(!r) return '<div class="card"><h3>Grupo '+gg+'</h3><p class="sub">Este grupo todavía no ha guardado su trabajo.</p></div>';
+    return '<div class="card"><p class="kick">Grupo '+gg+(l ? ' · Líder: '+esc(l.nombre||'') : '')+'</p><h2>Nuestro recorrido</h2>'+(r.items||[]).map(function(x, i){ var nu = n && (n.items||[])[i], pl = e && (e.planes||[]).filter(function(p){ return +p.item === i; })[0];
+      return '<div class="bloque">'+encabezadoSombra(i, x.sombra)+'<div class="lectura">'+
+        '<div class="fila"><div class="et">Problemática</div>'+esc(x.problema)+'</div>'+
+        '<div class="fila"><div class="et">3 porqués</div>'+(x.pq||[]).map(function(p, k){ return (k+1)+'. '+esc(p); }).join('<br>')+'</div>'+
+        '<div class="fila"><div class="et">Causa raíz</div><b>'+esc(x.causa)+'</b></div>'+
+        (nu ? '<div class="fila"><div class="et">30 días · nudge</div>'+esc(nu.nudge)+'<br><small>Señal: '+esc(nu.senal)+'</small></div>' : '')+
+        (pl ? '<div class="fila"><div class="et">60 días · hábito</div>'+esc(pl.d60.accion)+'<br><small>Responsable: '+esc(pl.d60.resp)+'</small></div><div class="fila"><div class="et">120 días · práctica</div>'+esc(pl.d120.accion)+'<br><small>Responsable: '+esc(pl.d120.resp)+'</small></div>' : '')+'</div></div>'; }).join('')+'</div>'; };
+  pintar((g ? grupoBox() : '')+'<div class="card"><p class="kick">Conectamos nuestras miradas</p><h2>'+(soyLider() ? 'Presenta el trabajo de tu grupo' : 'Así quedó el trabajo del grupo')+'</h2><p class="sub">Es el resumen integrado de todo el recorrido. '+(soyLider() ? 'Tú lo presentas a toda la sala, de inicio a fin.' : 'El líder lo presenta a toda la sala.')+'</p></div>'+gs.map(bloqueG).join('')); };
+
+/* Contrato conductual individual: las 2 causas raíz del grupo, el círculo de cada una y el compromiso, firmado con el nombre */
+function grupoContrato(){ return miGrupo() || (ls('gc')||0); }
+function causasContrato(){ var g = grupoContrato(), d = g ? (EST.grupos||{})[g+'|raiz'] : null; return d ? (d.items||[]) : []; }
+window.elegirGrupoContrato = function(n){ ls('gc', n); render(true); };
 R.contrato = function(){
-  var c = EST.contrato, yaF = hecho('firma'), yaC = hecho('compromiso');
-  var h = '';
-  if(c){ h += '<div class="card"><p class="kick">Contrato conductual</p><div class="contrato">'+textoContrato(c)+'</div><p class="sub" style="margin-top:8px">'+((EST.firmas||0)===1 ? '1 corresponsable firmó.' : (EST.firmas||0)+' corresponsables firmaron.')+'</p>'+
-      '<button class="btn sec" onclick="descargarContrato()">Descargar el contrato (Word)</button></div>'; }
-  else if(EDITA.lidcon){ h += '<div class="card"><p class="kick">Líder del área</p><h2>Registra los 3 acuerdos del equipo</h2><p class="sub">No son nuevos planes: son la forma en que nos comprometemos a cumplirlos y darles seguimiento.</p>'+
-      '<label class="q" for="cl">Nombre del líder del área</label>'+inp('cl','Nombre y apellido', 80)+
-      [0,1,2].map(function(k){ return '<label class="q" for="ac'+k+'">Acuerdo '+(k+1)+'</label>'+ta('ac'+k,'Nos comprometemos a…', 250); }).join('')+
-      '<button class="btn" id="go" onclick="enviarSeccion(\'contrato\')">Sellar el contrato</button><div class="err" id="err"></div></div>'; }
-  else { h += '<div class="card"><p class="kick">Contrato conductual</p><h2>Sellamos el compromiso</h2><p class="sub">El líder del área registra los 3 acuerdos; luego todos firmamos como corresponsables.</p><button class="btn sec" onclick="EDITA.lidcon=1;DRAFT=\'contrato\';render(true)">Soy el líder del área: registrar los acuerdos</button></div>'; }
-  if(c){ h += yaF ? '<div class="card ok-big"><div class="ic">✓</div><h3>Firmaste como corresponsable</h3></div>'
-      : '<div class="card"><h3>Firmo como corresponsable</h3><p class="sub">Escribe tu nombre: es tu firma y aparece en el contrato junto a la del líder.</p>'+inp('fn','Nombre y apellido', 80)+'<button class="btn" id="gof" onclick="enviarSeccion(\'firma\')">Firmar</button><div class="err" id="errf"></div></div>'; }
-  h += yaC ? '' : '<div class="card"><p class="kick">Compromiso personal (opcional y anónimo)</p><h3>¿Qué sí podría hacer yo para mejorar mi ingreso en el Banco?</h3><p class="sub">El salario es una decisión corporativa; aquí anotamos lo que sí depende de cada uno.</p>'+ta('cp','Mi compromiso personal', 300)+'<button class="btn sec" id="goc" onclick="enviarSeccion(\'compromiso\')">Guardar mi compromiso</button><div class="err" id="errc"></div></div>';
-  DRAFT = 'contrato'; pintar(h); restaurar();
+  var mio = ls('mi_contrato');
+  if(mio && !EDITA.contrato){ DRAFT = null; pintar('<div class="card"><p class="kick">Tu contrato conductual individual</p><div class="contrato">'+textoContrato(mio)+'</div>'+
+    '<button class="btn sec" onclick="descargarContrato()">Descargar mi contrato (Word)</button><button class="btn sec" onclick="EDITA.contrato=1;render(true)">Corregir mi contrato</button></div>'); return; }
+  var g = grupoContrato();
+  if(!g){ DRAFT = null; pintar('<div class="card"><p class="kick">Contrato conductual individual</p><h2>¿En qué grupo estuviste?</h2><p class="sub">Tu contrato retoma las 2 causas raíz de tu grupo.</p><div class="seg">'+[1,2].map(function(n){ return '<button type="button" class="opt" onclick="elegirGrupoContrato('+n+')">Grupo '+n+'</button>'; }).join('')+'</div></div>'); return; }
+  var it = causasContrato();
+  if(!it.length){ DRAFT = null; pintar('<div class="card"><h2>Todavía no hay causas raíz</h2><p class="sub">Tu contrato retoma las 2 causas raíz del Grupo '+g+'. Aparecen aquí cuando el líder las guarde.</p>'+(miGrupo() ? '' : '<button class="btn sec" onclick="ls(\'gc\', null);render(true)">Cambiar de grupo</button>')+'</div>'); return; }
+  DRAFT = 'contrato';
+  pintar('<div class="card"><p class="kick">Individual · Contrato conductual</p><h2>Sella tu compromiso</h2><p class="sub">1. Retoma las 2 causas raíz de tu grupo. 2. Ubica cada una en tu círculo, desde tu rol. 3. Escribe a qué te comprometes y firma con tu nombre.</p>'+
+    '<div class="guia">'+CIRCULOS.map(function(c){ return '<b>'+c.n+':</b> '+esc(c.d); }).join('<br>')+'</div>'+
+    it.map(function(x, i){ return '<div class="bloque">'+encabezadoSombra(i, x.sombra, '<br><b>Causa raíz:</b> '+esc(x.causa))+
+      '<label class="q">Desde mi rol, esta causa está en:</label><div class="opts">'+CIRCULOS.map(function(c, j){ return '<button type="button" class="opt circ" data-g="c'+i+'" data-v="'+c.k+'" onclick="elegir(this)"><span class="num">'+(j+1)+'</span><span><b>'+c.n+'</b></span></button>'; }).join('')+'</div>'+
+      '<label class="q" for="cm'+i+'">Me comprometo a…</label>'+ta('cm'+i,'Acciones concretas desde mi rol', 300)+'</div>'; }).join('')+
+    '<label class="q" for="fn">Tu nombre y apellido (es tu firma)</label>'+inp('fn','Nombre y apellido', 80)+
+    '<button class="btn" id="go" onclick="enviarSeccion(\'contrato\')">Firmar mi contrato</button><div class="err" id="err"></div></div>');
+  restaurar();
 };
 function hoy(){ var d = new Date(); return d.toLocaleDateString('es-PA', {day:'numeric', month:'long', year:'numeric'}); }
-function textoContrato(c){
-  return '<p>Yo, <b>'+esc(c.lider)+'</b>, en corresponsabilidad con todo el equipo de <b>'+esc(c.area)+'</b>, me comprometo a liderar el cumplimiento de las acciones que construimos en AcciónLab EXCO. Como equipo nos comprometemos a:</p><ol>'+
-    (c.acuerdos||[]).map(function(a){ return '<li>'+esc(a)+'</li>'; }).join('')+'</ol><p>Revisaremos el avance juntos en el día 30 (nudges), el día 60 (hábitos) y el día 120 (pulso de abril).</p><p>Ciudad de Panamá, '+esc(c.fecha)+'.</p>'+
-    '<div class="firma-l"><div class="fm">'+esc(c.lider)+'</div><div class="ln"></div><b>'+esc(c.lider)+'</b><small>Líder del área</small></div>';
+function textoContrato(d){
+  return '<p>Yo, <b>'+esc(d.nombre)+'</b>, del equipo de <b>'+esc(d.area)+'</b>, me comprometo con las acciones que construimos en AcciónLab EXCO, desde mi rol:</p>'+
+    (d.items||[]).map(function(x, i){ return '<p><b>'+(i+1)+'. Causa raíz:</b> '+esc(x.causa)+'<br><b>Mi círculo:</b> '+esc(circ(x.circulo).n)+'<br><b>Me comprometo a:</b> '+esc(x.compromiso)+'</p>'; }).join('')+
+    '<p>Revisaremos el avance en el día 30 (nudges), el día 60 (hábitos) y el día 120 (pulso de abril).</p><p>Ciudad de Panamá, '+esc(d.fecha)+'.</p>'+
+    '<div class="firma-l"><div class="fm">'+esc(d.nombre)+'</div><div class="ln"></div><b>'+esc(d.nombre)+'</b><small>Firma</small></div>';
 }
-function descargarContrato(){ var c = EST.contrato; if(!c) return; bajarBlob(contratoDocx(c, null), 'Contrato conductual - '+String(c.area||'area').replace(/[\\/:*?"<>|]/g,'')+'.docx'); }
+function descargarContrato(){ var d = ls('mi_contrato'); if(!d) return; bajarBlob(contratosDocx([d]), 'Contrato conductual - '+String(d.nombre||'').replace(/[\\/:*?"<>|]/g,'')+'.docx'); }
 
 function resumenLider(tipo){
-  var d = grp(tipo), t = {raiz:'Causas raíz guardadas', circulos:'Círculos guardados', nudges:'Nudges guardados', escalar:'Planes 60 y 120 guardados'}[tipo];
+  var d = grp(tipo), t = {raiz:'Causas raíz guardadas', nudges:'Nudges guardados', escalar:'Planes 60 y 120 guardados'}[tipo];
   var cuerpo = '';
   if(tipo==='raiz') cuerpo = (d.items||[]).map(function(x){ return '<div class="fila"><div class="et">S'+x.sombra+' · '+esc(sombraN(x.sombra))+'</div>'+(x.pq||[]).map(function(p,k){ return '¿Por qué? '+(k+1)+': '+esc(p); }).join('<br>')+'<br><b>Causa raíz:</b> '+esc(x.causa)+'</div>'; }).join('');
-  if(tipo==='circulos') cuerpo = (d.items||[]).map(function(x){ return '<div class="fila"><div class="et">S'+x.sombra+' · '+esc(x.causa)+'</div><b>'+esc(circ(x.circulo).n)+':</b> '+esc((x.razones||{})[x.circulo])+'</div>'; }).join('');
-  if(tipo==='nudges') cuerpo = (d.items||[]).map(function(x){ return '<div class="fila"><div class="et">S'+x.sombra+' · '+esc(circ(x.circulo).n)+'</div><b>Barrera:</b> '+esc(x.barrera)+'<br><b>Nudge:</b> '+esc(x.nudge)+'<br><b>Señal:</b> '+esc(x.senal)+'</div>'; }).join('');
+  if(tipo==='nudges') cuerpo = (d.items||[]).map(function(x){ return '<div class="fila"><div class="et">S'+x.sombra+' · '+esc(x.causa)+'</div><b>Barrera:</b> '+esc(x.barrera)+'<br><b>Nudge:</b> '+esc(x.nudge)+'<br><b>Señal:</b> '+esc(x.senal)+'</div>'; }).join('');
   if(tipo==='escalar') cuerpo = (d.planes||[]).map(function(p){ return '<div class="fila"><div class="et">S'+p.sombra+' · '+esc(p.nudge)+'</div><b>60 días:</b> '+esc(p.d60.accion)+' · '+esc(p.d60.senal)+' · '+esc(p.d60.resp)+'<br><b>120 días:</b> '+esc(p.d120.accion)+' · '+esc(p.d120.senal)+' · '+esc(p.d120.resp)+'</div>'; }).join('');
-  pintar(grupoBox()+'<div class="card"><div class="ok-big" style="padding:6px"><div class="ic">✓</div><h2>'+t+'</h2><p class="sub">Resumen para el expositor del grupo.</p></div><div class="lectura">'+cuerpo+'</div><button class="btn sec" onclick="EDITA.'+tipo+'=1;render(true)">Corregir</button></div>');
+  pintar(grupoBox()+'<div class="card"><div class="ok-big" style="padding:6px"><div class="ic">✓</div><h2>'+t+'</h2><p class="sub">Lo verás completo en “Conectamos miradas”, para presentarlo.</p></div><div class="lectura">'+cuerpo+'</div><button class="btn sec" onclick="EDITA.'+tipo+'=1;render(true)">Corregir</button></div>');
 }
 
 /* ===================== ENVÍOS ===================== */
 window.enviarSeccion = function(t){
-  var g = miGrupo(), fila = {tipo:t, grupo:null, nombre:null, datos:{}}, err = document.getElementById(t==='firma'?'errf':(t==='compromiso'?'errc':'err'));
+  var g = miGrupo(), fila = {tipo:t, grupo:null, nombre:null, datos:{}}, err = document.getElementById('err');
   var falta = function(m){ err.textContent = m; return; };
   if(t==='expectativa'){ var p = val('pal'); if(p.length < 2) return falta('Escribe una palabra.'); fila.datos = {palabra: p}; }
   if(t==='voto'){
-    if(!SEL.luz) return falta('Elige la luz que protegemos.'); if(!SEL.sor) return falta('Elige la sombra que más te sorprende.');
-    if(!SEL.pri || SEL.pri.length !== 3) return falta('Elige exactamente 3 sombras para trabajar.');
-    fila.datos = {luz:+SEL.luz, luz_por:val('luz_por'), sorpresa:+SEL.sor, sorpresa_por:val('sor_por'), prioritarias:SEL.pri.map(Number).sort()}; }
+    if(!SEL.luz) return falta('Elige la luz que protegemos.');
+    if(!SEL.pri || SEL.pri.length !== 2) return falta('Elige exactamente 2 sombras para trabajar.');
+    fila.datos = {luz:+SEL.luz, luz_por:val('luz_por'), prioritarias:SEL.pri.map(Number).sort()}; }
   if(t==='registro'){ if(!SEL.grupo) return falta('Elige tu grupo.'); var esl = document.getElementById('eslider').checked;
     if(esl && val('nomlider').length < 3) return falta('Escribe tu nombre como líder.');
     fila.grupo = +SEL.grupo; fila.nombre = esl ? val('nomlider') : null; fila.datos = {lider: esl}; }
-  if(t==='raiz'){ var S3 = sombrasElegidas(), items = [];
-    for(var i=0;i<3;i++){ var pq = [0,1,2].map(function(k){ return val('pq'+i+'_'+k); });
+  if(t==='raiz'){ var S2 = sombrasElegidas().slice(0, 2), items = [];
+    for(var i=0;i<S2.length;i++){ var pq = [0,1,2].map(function(k){ return val('pq'+i+'_'+k); });
       if(val('pb'+i).length<3 || pq.some(function(x){ return x.length<3; }) || val('cr'+i).length<3) return falta('Completen la problemática, los 3 porqués y la causa raíz de la sombra '+(i+1)+'.');
-      items.push({sombra:S3[i], problema:val('pb'+i), pq:pq, causa:val('cr'+i)}); }
+      items.push({sombra:S2[i], problema:val('pb'+i), pq:pq, causa:val('cr'+i)}); }
     fila.grupo = g; fila.datos = {items:items}; }
-  if(t==='circulos'){ var it = itemsRaiz(), items2 = [];
-    for(var j=0;j<it.length;j++){ if(!SEL['c'+j]) return falta('Elijan el círculo de la causa '+(j+1)+'.'); var raz = {};
-      CIRCULOS.forEach(function(c){ raz[c.k] = val('r'+j+'_'+c.k); }); if(raz[SEL['c'+j]].length<3) return falta('Expliquen por qué eligieron ese círculo en la causa '+(j+1)+'.');
-      items2.push({sombra:it[j].sombra, causa:it[j].causa, circulo:SEL['c'+j], razones:raz}); }
-    fila.grupo = g; fila.datos = {items:items2}; }
-  if(t==='nudges'){ var it3 = itemsCirc(), items3 = [];
+  if(t==='nudges'){ var it3 = itemsRaiz(), items3 = [];
     for(var m=0;m<it3.length;m++){ var v = {p:val('np'+m), b:val('nb'+m), n:val('nn'+m), s:val('ns'+m)};
       if(v.p.length<3||v.b.length<3||v.n.length<3||v.s.length<3) return falta('Completen los 4 campos del nudge '+(m+1)+'.');
-      items3.push({sombra:it3[m].sombra, causa:it3[m].causa, circulo:it3[m].circulo, problematica:v.p, barrera:v.b, nudge:v.n, senal:v.s}); }
+      items3.push({sombra:it3[m].sombra, causa:it3[m].causa, problematica:v.p, barrera:v.b, nudge:v.n, senal:v.s}); }
     fila.grupo = g; fila.datos = {items:items3}; }
-  if(t==='escalar'){ var it4 = itemsNudge(), el = (SEL.eleg||[]).map(Number); if(el.length!==2) return falta('Elijan exactamente 2 nudges.');
-    var planes = [];
-    for(var q=0;q<2;q++){ var i4 = el[q], P = {};
+  if(t==='escalar'){ var it4 = itemsNudge(), planes = [], el = [];
+    for(var i4=0;i4<it4.length;i4++){ var P = {};
       for(var dd of [60,120]){ P['d'+dd] = {accion:val('a'+dd+'_'+i4), senal:val('s'+dd+'_'+i4), resp:val('r'+dd+'_'+i4)};
         if(P['d'+dd].accion.length<3||P['d'+dd].senal.length<2||P['d'+dd].resp.length<2) return falta('Completen acción, señal y responsable a '+dd+' días del nudge '+(i4+1)+'.'); }
-      planes.push({item:i4, sombra:it4[i4].sombra, causa:it4[i4].causa, nudge:it4[i4].nudge, senal30:it4[i4].senal, d60:P.d60, d120:P.d120}); }
+      el.push(i4); planes.push({item:i4, sombra:it4[i4].sombra, causa:it4[i4].causa, nudge:it4[i4].nudge, senal30:it4[i4].senal, d60:P.d60, d120:P.d120}); }
     fila.grupo = g; fila.datos = {elegidos:el, planes:planes}; }
-  if(t==='contrato'){ var acs = [0,1,2].map(function(k){ return val('ac'+k); }); if(val('cl').length<3) return falta('Escribe el nombre del líder del área.');
-    if(acs.some(function(a){ return a.length<3; })) return falta('Registra los 3 acuerdos.');
-    fila.nombre = val('cl'); fila.datos = {lider:val('cl'), area:LAB.nombre, fecha:hoy(), acuerdos:acs}; }
-  if(t==='firma'){ if(val('fn').length<3) return falta('Escribe tu nombre.'); fila.nombre = val('fn'); }
-  if(t==='compromiso'){ if(val('cp').length<3) return falta('Escribe tu compromiso.'); fila.datos = {texto:val('cp')}; }
-  var bt = document.getElementById(t==='firma'?'gof':(t==='compromiso'?'goc':'go')); bt.disabled = true; bt.textContent = 'Enviando…';
+  if(t==='contrato'){ var cz = causasContrato(), its = [];
+    for(var c2=0;c2<cz.length;c2++){ if(!SEL['c'+c2]) return falta('Elige tu círculo en la causa '+(c2+1)+'.'); if(val('cm'+c2).length<5) return falta('Escribe a qué te comprometes en la causa '+(c2+1)+'.');
+      its.push({sombra:cz[c2].sombra, causa:cz[c2].causa, circulo:SEL['c'+c2], compromiso:val('cm'+c2)}); }
+    var nm = val('fn').replace(/\s+/g, ' '); if(nm.length < 5 || nm.split(' ').length < 2) return falta('Escribe tu nombre y tu apellido: es tu firma.');
+    fila.grupo = grupoContrato(); fila.nombre = nm; fila.datos = {nombre:nm, area:LAB.nombre, fecha:hoy(), items:its}; }
+  var bt = document.getElementById('go'); bt.disabled = true; bt.textContent = 'Enviando…';
   enviar(fila).then(function(){
-    if(t==='registro'){ ls('reg', {grupo:fila.grupo}); EST.mi_grupo = fila.grupo; if(fila.datos.lider){ EST.lideres = EST.lideres||{}; EST.lideres[fila.grupo] = {pid:PID, nombre:fila.nombre}; } }
-    if(['raiz','circulos','nudges','escalar'].indexOf(t)>=0){ EST.grupos = EST.grupos||{}; EST.grupos[g+'|'+t] = fila.datos; }
-    if(t==='contrato') EST.contrato = fila.datos;
-    if(t==='firma') EST.firmas = (EST.firmas||0)+1;
-    ls('draft_'+DRAFT, null); marcarHecho(t); (EST.mio = EST.mio||[]).push(t); delete EDITA[t==='voto'?'voto':t]; if(t==='registro') delete EDITA.grupos; if(t==='contrato') delete EDITA.lidcon;
+    if(t==='registro'){ ls('reg', {grupo:fila.grupo}); EST.mi_grupo = fila.grupo; if(fila.datos.lider){ EST.lideres = EST.lideres||{}; EST.lideres[fila.grupo] = {pid:PIDA, nombre:fila.nombre}; } }
+    if(['raiz','nudges','escalar'].indexOf(t)>=0){ EST.grupos = EST.grupos||{}; EST.grupos[g+'|'+t] = fila.datos; }
+    if(t==='contrato') ls('mi_contrato', fila.datos);
+    ls('draft_'+DRAFT, null); marcarHecho(t); (EST.mio = EST.mio||[]).push(t); delete EDITA[t==='voto'?'voto':t]; if(t==='registro') delete EDITA.grupos;
     render(true); consultar().then(function(){ render(true); });
   }).catch(function(e){ bt.disabled = false; bt.textContent = 'Reintentar'; err.textContent = 'No se pudo enviar. Tu respuesta sigue guardada en este celular; inténtalo de nuevo. ('+String(e.message||e).slice(0,60)+')'; });
 };

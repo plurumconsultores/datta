@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/server'
 
 export const dynamic = 'force-dynamic'
 
-const SECCIONES = ['espera', 'expectativa', 'votacion', 'grupos', 'raiz', 'circulos', 'nudges', 'escalar', 'contrato', 'fin', 'cerrada']
+const SECCIONES = ['espera', 'expectativa', 'votacion', 'grupos', 'raiz', 'nudges', 'escalar', 'miradas', 'contrato', 'fin', 'cerrada']
 const SALA = /^[a-z0-9]{6,12}$/
 
 // GET ?sala=<token> → respuestas de esa sala + su control · GET sin sala → control de todas las salas
@@ -57,7 +57,7 @@ export async function POST(req: Request) {
     if (body.control.sombras !== undefined) {
       const s = body.control.sombras
       if (s === null) cambio.sombras = null
-      else if (Array.isArray(s) && s.length === 3 && s.every((n: unknown) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 5) && new Set(s).size === 3) cambio.sombras = s
+      else if (Array.isArray(s) && s.length === 2 && s.every((n: unknown) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 5) && new Set(s).size === 2) cambio.sombras = s
       else return NextResponse.json({ error: 'Sombras inválidas' }, { status: 400 })
     }
     const { error } = await supabase.from('accionlab_control').update(cambio).eq('sala', sala)

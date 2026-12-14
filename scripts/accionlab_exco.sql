@@ -100,15 +100,15 @@ begin
     select x::int as n, count(*) as cnt
     from ult, jsonb_array_elements_text(coalesce(ult.datos -> 'prioritarias', '[]'::jsonb)) x
     where ult.tipo = 'voto' group by 1
-  ), top3 as (
-    select n, cnt from votos order by cnt desc, n limit 3
+  ), top3 as (            -- las 2 sombras más votadas
+    select n, cnt from votos order by cnt desc, n limit 2
   ), lider as (            -- líder de cada grupo: el último que se registró como líder
     select distinct on (grupo) grupo, pid, nombre from accionlab_respuestas
     where sala = p_sala and tipo = 'registro' and coalesce((datos ->> 'lider')::boolean, false)
     order by grupo, creado_en desc
   ), grp as (              -- lo último que guardó cada grupo en cada paso
     select distinct on (grupo, tipo) grupo, tipo, datos from accionlab_respuestas
-    where sala = p_sala and tipo in ('raiz', 'circulos', 'nudges', 'escalar')
+    where sala = p_sala and tipo in ('raiz', 'nudges', 'escalar')
     order by grupo, tipo, creado_en desc
   )
   select jsonb_build_object(
@@ -120,8 +120,7 @@ begin
     'grupos', (select coalesce(jsonb_object_agg(grupo::text || '|' || tipo, datos), '{}'::jsonb) from grp),
     'mio', (select coalesce(jsonb_agg(distinct tipo), '[]'::jsonb) from ult where pid = p_pid),
     'mi_grupo', (select grupo from accionlab_respuestas where sala = p_sala and pid = p_pid and tipo = 'registro' order by creado_en desc limit 1),
-    'contrato', (select datos from accionlab_respuestas where sala = p_sala and tipo = 'contrato' order by creado_en desc limit 1),
-    'firmas', (select count(distinct pid) from accionlab_respuestas where sala = p_sala and tipo = 'firma')
+    'contratos', (select count(distinct pid) from accionlab_respuestas where sala = p_sala and tipo = 'contrato')
   ) into r;
   return r;
 end $$;
