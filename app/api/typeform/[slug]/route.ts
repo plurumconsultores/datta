@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 import { createHash } from "node:crypto";
 import poblacionExco from "@/lib/poblaciones/seguimiento-exco-banconal.json";
+import poblacionFinagro from "@/lib/poblaciones/seguimiento-clima-finagro.json";
 
 /**
  * Seguimiento EN VIVO de encuestas montadas en Typeform.
@@ -29,8 +30,12 @@ import poblacionExco from "@/lib/poblaciones/seguimiento-exco-banconal.json";
  * nunca sale del servidor.
  */
 
-/** Mapa de población: hash(correo|número) -> índices en `tablas`. */
-type Poblacion = { tablas: Record<"s" | "g" | "r" | "l", string[]>; p: Record<string, number[]> };
+/**
+ * Mapa de población: hash(correo|número|código) -> índices en `tablas`.
+ * `orden` (opcional): qué tablas devolver y en qué orden. Sin `orden` se usa
+ * el de Banconal (subgerencia, gerencia, región, lugar).
+ */
+type Poblacion = { tablas: Record<string, string[]>; p: Record<string, number[]>; orden?: string[] };
 
 /**
  * `ref`: referencia de la pregunta en Typeform. Si la encuesta se armó a mano
@@ -68,6 +73,20 @@ const TABLEROS: Record<string, Config> = {
       { nombre: "contrato", ref: "contrato", titulo: /contrato|proyecto|operaci[oó]n/i },
       { nombre: "ciudad", ref: "ciudad", titulo: /ciudad|sede|lugar de trabajo|ubicaci[oó]n/i },
     ],
+  },
+  "seguimiento-clima-finagro": {
+    // Encuesta de Clima y Pulso 2026 - Finagro. Link personal por correo (campo oculto `cod`):
+    // el área sale de la BASE por el código; la encuesta no pregunta el área.
+    formId: "QxfxK4CP",
+    // Salida en vivo: 14-dic-2026, 1:00 p. m. hora de Colombia (UTC-5).
+    desde: "2026-12-14T18:00:00Z",
+    campos: [
+      { nombre: "area1", ref: "__solo_base_area1" },
+      { nombre: "area2", ref: "__solo_base_area2" },
+    ],
+    poblacion: poblacionFinagro as Poblacion,
+    // Debe ser igual a SAL en generar_dashboard.py (carpeta Finagro\2026\Clima y pulso\Seguimiento)
+    sal: "plurum-clima-finagro-2026",
   },
 };
 
@@ -141,7 +160,7 @@ function valorDe(r: Respuesta, campo: Campo, refs: Record<string, string> = {}):
 function idOculto(r: Respuesta): string | null {
   const h = r.hidden ?? {};
   for (const k of Object.keys(h)) {
-    if (/colab|codigo|numero|^id$|correo|email|mail/i.test(k) && h[k]) {
+    if (/colab|codigo|numero|^id$|^cod$|correo|email|mail/i.test(k) && h[k]) {
       return `${k}:${String(h[k]).trim().toLowerCase()}`;
     }
   }
@@ -160,10 +179,13 @@ function segmentoDeBase(r: Respuesta, cfg: Config): string[] | null {
     if (v.includes("@")) llaves.push(`c:${v}`);
     const digitos = v.replace(/\D/g, "");
     if (digitos && digitos.length >= 3 && !v.includes("@")) llaves.push(`n:${String(Number(digitos))}`);
+    // Código alfanumérico del link personal (Finagro: 4 letras + 4 dígitos).
+    if (!v.includes("@")) llaves.push(`k:${v}`);
+    const orden = pob.orden ?? ["s", "g", "r", "l"];
     for (const k of llaves) {
       const seg = pob.p[hsh(k)];
       if (seg) {
-        return [pob.tablas.s[seg[0]], pob.tablas.g[seg[1]], pob.tablas.r[seg[2]], pob.tablas.l[seg[3]]];
+        return orden.map((t, i) => pob.tablas[t]?.[seg[i]] ?? "");
       }
     }
   }
