@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { InputHTMLAttributes, ReactNode } from "react";
 import { CaritaPlurum, FondoPlurum } from "@/app/login/FondoPlurum";
 import { LARGO_MINIMO_CLAVE } from "@/lib/acceso";
+import { BotonEnviar } from "./BotonEnviar";
 
 /**
  * Piezas de las pantallas de acceso que no son el login: activar una cuenta
@@ -145,24 +146,9 @@ export function Aviso({ tipo, children }: { tipo: "error" | "ok"; children: Reac
   );
 }
 
+/** Botón de envío: se deshabilita mientras el formulario se envía (ver BotonEnviar). */
 export function BotonPrimario({ children }: { children: ReactNode }) {
-  return (
-    <button
-      type="submit"
-      className="login-color login-color-boton mt-2 flex w-full items-center justify-center gap-2.5 rounded-2xl px-4 py-3.5 text-[15px] font-semibold text-white shadow-[0_10px_22px_-12px_rgba(12,24,8,0.75)] transition hover:-translate-y-px hover:brightness-110 hover:saturate-[1.06] active:translate-y-0"
-    >
-      {children}
-      <svg
-        viewBox="0 0 24 24"
-        aria-hidden
-        className="h-[17px] w-[17px] stroke-current stroke-2 [fill:none]"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M5 12h13M13 6l6 6-6 6" />
-      </svg>
-    </button>
-  );
+  return <BotonEnviar>{children}</BotonEnviar>;
 }
 
 export function EnlaceAcceso({ href, children }: { href: string; children: ReactNode }) {
