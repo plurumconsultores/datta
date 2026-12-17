@@ -7,8 +7,10 @@
  *   npx tsx scripts/cargar-tablero.ts mi-slug "Mi título" ./ruta/al/tablero.html
  *
  * - Si ya existe un dashboard con ese slug: actualiza solo title y content
- *   (no toca is_active ni sort_order).
+ *   (no toca is_active, sort_order ni el cliente).
  * - Si no existe: inserta uno nuevo (type='native', is_active=true, sort_order=0).
+ *   Con --cliente "<nombre o id>" el tablero nuevo queda de ese cliente; sin
+ *   eso queda interno (solo lo ve el equipo de Plurum).
  */
 import { loadEnvFile } from "node:process";
 import { readFile } from "node:fs/promises";
@@ -23,11 +25,16 @@ async function main() {
     // .env.local no existe: se usarán las variables del entorno si están presentes.
   }
 
-  const [slug, title, filePath] = process.argv.slice(2);
+  const args = process.argv.slice(2);
+  const iCliente = args.indexOf("--cliente");
+  const cliente = iCliente >= 0 ? args[iCliente + 1] : undefined;
+  const posicionales =
+    iCliente < 0 ? args : args.filter((_, i) => i !== iCliente && i !== iCliente + 1);
+  const [slug, title, filePath] = posicionales;
 
-  if (!slug || !title || !filePath) {
+  if (!slug || !title || !filePath || (iCliente >= 0 && !cliente)) {
     console.error(
-      "Uso: npx tsx scripts/cargar-tablero.ts <slug> <title> <archivo.html>",
+      'Uso: npx tsx scripts/cargar-tablero.ts <slug> <title> <archivo.html> [--cliente "<nombre o id>"]',
     );
     process.exit(1);
   }
@@ -104,6 +111,26 @@ async function main() {
 
     console.log(`Tablero actualizado: ${data.slug} (id: ${data.id})`);
   } else {
+    // Cliente del tablero nuevo, por nombre o por id.
+    let clienteId: number | null = null;
+    if (cliente) {
+      const { data: clientes, error: errorClientes } = await supabase
+        .from("clientes")
+        .select("id, nombre");
+      if (errorClientes) {
+        console.error("No se pudo leer la lista de clientes:", errorClientes.message);
+        process.exit(1);
+      }
+      const encontrado = (clientes ?? []).find(
+        (c) => String(c.id) === cliente || String(c.nombre).toLowerCase() === cliente.toLowerCase(),
+      );
+      if (!encontrado) {
+        console.error(`No existe el cliente "${cliente}". Créalo primero en Administración > Clientes.`);
+        process.exit(1);
+      }
+      clienteId = Number(encontrado.id);
+    }
+
     const { data, error } = await supabase
       .from("dashboards")
       .insert({
@@ -114,6 +141,7 @@ async function main() {
         sort_order: 0,
         content,
         variables,
+        cliente_id: clienteId,
       })
       .select("id, slug")
       .single();
@@ -123,7 +151,10 @@ async function main() {
       process.exit(1);
     }
 
-    console.log(`Tablero creado: ${data.slug} (id: ${data.id})`);
+    console.log(
+      `Tablero creado: ${data.slug} (id: ${data.id})` +
+        (cliente ? `, del cliente "${cliente}".` : ", interno (solo el equipo de Plurum)."),
+    );
   }
 }
 

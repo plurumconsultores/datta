@@ -5,6 +5,7 @@ import { AdminTabs } from "../AdminTabs";
 import { createUser } from "./actions";
 import { UserRoleCheckbox } from "./UserRoleCheckbox";
 import { UserClienteCheckbox } from "./UserClienteCheckbox";
+import { UserTableroCheckbox } from "./UserTableroCheckbox";
 import { DeleteUserButton } from "./DeleteUserButton";
 import { SegregacionUsuario, type TableroSegregacion } from "./SegregacionUsuario";
 import { normalizarVariables } from "@/lib/segregacion";
@@ -14,6 +15,7 @@ type UserRole = { user_id: string; role_id: string };
 type Cliente = { id: string; nombre: string };
 type UserCliente = { user_id: string; cliente_id: string };
 type DashboardFila = {
+  id: number;
   slug: string;
   title: string;
   cliente_id: string | null;
@@ -70,16 +72,26 @@ export default async function UsuariosPage({
   // Segregación de datos. Si todavía no se corrió
   // scripts/segregacion_usuarios.sql, estas tres consultas fallan y la página
   // sigue funcionando para todo lo demás.
-  const [tablerosQ, segregacionQ, limitesQ] = await Promise.all([
+  const [tablerosQ, segregacionQ, limitesQ, marcasQ] = await Promise.all([
     supabase
       .from("dashboards")
-      .select("slug, title, cliente_id, is_active, variables")
+      .select("id, slug, title, cliente_id, is_active, variables")
       .order("sort_order", { ascending: true }),
     supabase.from("usuario_segregacion").select("user_id, requiere"),
     supabase
       .from("usuario_limites")
       .select("user_id, dashboard_slug, variable, valores"),
+    // Tableros marcados por persona. Si todavía no se corrió
+    // scripts/tableros_por_usuario.sql, falla y cada quien ve todos los
+    // tableros de sus clientes, como antes.
+    supabase.from("usuario_tableros").select("user_id, dashboard_id"),
   ]);
+  const faltaTablerosPorUsuario = Boolean(marcasQ.error);
+  const marcas = new Set(
+    ((marcasQ.data ?? []) as { user_id: string; dashboard_id: number }[]).map(
+      (m) => `${m.user_id}:${m.dashboard_id}`,
+    ),
+  );
 
   const faltaSegregacion = Boolean(
     tablerosQ.error || segregacionQ.error || limitesQ.error,
@@ -118,14 +130,25 @@ export default async function UsuariosPage({
     return false;
   }
 
+  /** Tableros de un cliente que la persona tiene marcados (vacío: no tiene marcas ahí). */
+  function marcadosDe(userId: string, clienteId: string): DashboardFila[] {
+    return tablerosTodos.filter(
+      (tablero) =>
+        String(tablero.cliente_id) === String(clienteId) &&
+        marcas.has(`${userId}:${tablero.id}`),
+    );
+  }
+
   /**
    * Tableros a los que llega un usuario. Copia exacta de la política de RLS
-   * sobre dashboards:
+   * sobre dashboards (scripts/tableros_por_usuario.sql):
    *
-   *   is_active AND (puede_ver_todo() OR cliente_id IN (sus clientes))
+   *   is_active AND (puede_ver_todo() OR (cliente_id IN (sus clientes)
+   *                                       AND tablero_permitido(id, cliente_id)))
    *
    * Es decir: el tablero tiene que estar activo y, salvo que el usuario vea
-   * todo, ser de uno de sus clientes. Los internos (sin cliente) no entran.
+   * todo, ser de uno de sus clientes. Si la persona tiene tableros marcados en
+   * ese cliente, solo los marcados. Los internos (sin cliente) no entran.
    */
   function tablerosDe(userId: string): TableroSegregacion[] {
     const todo = veTodo(userId);
@@ -136,7 +159,9 @@ export default async function UsuariosPage({
           tablero.is_active &&
           (todo ||
             (tablero.cliente_id !== null &&
-              assignedClientes.has(`${userId}:${tablero.cliente_id}`))),
+              assignedClientes.has(`${userId}:${tablero.cliente_id}`) &&
+              (marcadosDe(userId, String(tablero.cliente_id)).length === 0 ||
+                marcas.has(`${userId}:${tablero.id}`)))),
       )
       .map((tablero) => ({
         slug: tablero.slug,
@@ -175,6 +200,17 @@ export default async function UsuariosPage({
           >
             Falta correr <code>scripts/segregacion_usuarios.sql</code> en Supabase:
             todavía no se puede segregar la información por usuario.
+          </p>
+        )}
+
+        {faltaTablerosPorUsuario && (
+          <p
+            role="alert"
+            className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800"
+          >
+            Falta correr <code>scripts/tableros_por_usuario.sql</code> en Supabase:
+            todavía no se pueden elegir tableros por persona (cada quien ve todos
+            los de sus clientes).
           </p>
         )}
 
@@ -305,6 +341,62 @@ export default async function UsuariosPage({
                       </div>
                     )}
                   </div>
+
+                  {!faltaTablerosPorUsuario &&
+                    !veTodo(u.id) &&
+                    (() => {
+                      const suyos = allClientes.filter((cliente) =>
+                        assignedClientes.has(`${u.id}:${cliente.id}`),
+                      );
+                      if (suyos.length === 0) return null;
+                      return (
+                        <div>
+                          <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">
+                            Tableros que ve
+                          </p>
+                          <p className="mb-2 text-xs text-muted">
+                            Si no marcas ninguno de un cliente, ve todos los tableros de ese cliente.
+                          </p>
+                          <div className="flex flex-col gap-3">
+                            {suyos.map((cliente) => {
+                              const delCliente = tablerosTodos.filter(
+                                (t) => t.is_active && String(t.cliente_id) === String(cliente.id),
+                              );
+                              const sinMarcas = marcadosDe(u.id, cliente.id).length === 0;
+                              return (
+                                <div key={cliente.id}>
+                                  <p className="mb-1 text-sm font-medium text-ink">
+                                    {cliente.nombre}
+                                    {sinMarcas && (
+                                      <span className="ml-2 text-xs font-normal text-muted">
+                                        (ve todos)
+                                      </span>
+                                    )}
+                                  </p>
+                                  {delCliente.length === 0 ? (
+                                    <p className="text-sm text-muted">
+                                      Este cliente no tiene tableros activos.
+                                    </p>
+                                  ) : (
+                                    <div className="flex flex-wrap gap-x-6 gap-y-2">
+                                      {delCliente.map((t) => (
+                                        <UserTableroCheckbox
+                                          key={t.id}
+                                          userId={u.id}
+                                          dashboardId={t.id}
+                                          label={t.title}
+                                          initialChecked={marcas.has(`${u.id}:${t.id}`)}
+                                        />
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })()}
 
                   {!faltaSegregacion && (
                     <div>

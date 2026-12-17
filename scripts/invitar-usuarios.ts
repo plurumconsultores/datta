@@ -9,6 +9,10 @@
  *
  * Opciones:
  *   --cliente "<nombre o id>"   asigna a cada persona a ese cliente de Datta
+ *   --tablero <slug>            de ese cliente, la persona ve solo este tablero
+ *                               (se puede repetir o separar con comas). Sin esto
+ *                               ve todos los tableros del cliente. Ej.: para los
+ *                               jugadores, --tablero vamos-ariba
  *   --programa "<nombre>"       nombre que muestra el correo de invitación
  *   --reenviar                  vuelve a invitar a quien fue invitado y no ha entrado
  *   --pausa <segundos>          espera entre correos (por defecto 3)
@@ -26,6 +30,7 @@ import { createClient } from "@supabase/supabase-js";
 type Opciones = {
   archivo?: string;
   cliente?: string;
+  tableros: string[];
   programa?: string;
   reenviar: boolean;
   pausa: number;
@@ -33,12 +38,19 @@ type Opciones = {
 };
 
 function leerOpciones(argv: string[]): Opciones {
-  const opciones: Opciones = { reenviar: false, pausa: 3, enviar: false };
+  const opciones: Opciones = { tableros: [], reenviar: false, pausa: 3, enviar: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--enviar") opciones.enviar = true;
     else if (a === "--reenviar") opciones.reenviar = true;
     else if (a === "--cliente") opciones.cliente = argv[++i];
+    else if (a === "--tablero")
+      opciones.tableros.push(
+        ...String(argv[++i] ?? "")
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean),
+      );
     else if (a === "--programa") opciones.programa = argv[++i];
     else if (a === "--pausa") opciones.pausa = Math.max(0, Number(argv[++i]) || 0);
     else if (!a.startsWith("--")) opciones.archivo = a;
@@ -76,9 +88,13 @@ async function main() {
     // Sin .env.local se usan las variables del entorno, si están.
   }
 
-  const { archivo, cliente, programa, reenviar, pausa, enviar } = leerOpciones(process.argv.slice(2));
+  const { archivo, cliente, tableros, programa, reenviar, pausa, enviar } = leerOpciones(process.argv.slice(2));
   if (!archivo) {
-    console.error("Uso: npm run invitar-usuarios -- <archivo.csv> [--cliente \"...\"] [--programa \"...\"] [--reenviar] [--pausa 3] [--enviar]");
+    console.error("Uso: npm run invitar-usuarios -- <archivo.csv> [--cliente \"...\"] [--tablero slug] [--programa \"...\"] [--reenviar] [--pausa 3] [--enviar]");
+    process.exit(1);
+  }
+  if (tableros.length && !cliente) {
+    console.error("--tablero necesita --cliente: los tableros se eligen dentro de un cliente.");
     process.exit(1);
   }
 
@@ -118,6 +134,36 @@ async function main() {
     clienteId = String(encontrado.id);
   }
 
+  // Tableros que verá cada persona dentro de ese cliente (los demás no).
+  const tablerosIds: number[] = [];
+  if (tableros.length && clienteId) {
+    const { data, error } = await supabase
+      .from("dashboards")
+      .select("id, slug, cliente_id")
+      .in("slug", tableros);
+    if (error) {
+      console.error("No se pudo leer la lista de tableros:", error.message);
+      process.exit(1);
+    }
+    for (const slug of tableros) {
+      const t = (data ?? []).find((d) => d.slug === slug);
+      if (!t) {
+        console.error(`No existe el tablero "${slug}".`);
+        process.exit(1);
+      }
+      if (String(t.cliente_id) !== clienteId) {
+        console.error(`El tablero "${slug}" no es del cliente "${cliente}". Asígnalo primero en Administración.`);
+        process.exit(1);
+      }
+      tablerosIds.push(Number(t.id));
+    }
+    const { error: errorTabla } = await supabase.from("usuario_tableros").select("user_id").limit(1);
+    if (errorTabla) {
+      console.error("Falta correr scripts/tableros_por_usuario.sql en Supabase:", errorTabla.message);
+      process.exit(1);
+    }
+  }
+
   // Cuentas que ya existen: quién ya entró y quién sigue con la invitación pendiente.
   const existentes = new Map<string, { id: string; activa: boolean }>();
   for (let pagina = 1; ; pagina++) {
@@ -144,7 +190,8 @@ async function main() {
   console.log(
     `Se enviarán ${aInvitar.length} invitaciones` +
       (reenviar ? " (incluye reenvíos)." : ". Usa --reenviar para volver a invitar a los pendientes.") +
-      (clienteId ? ` Todos quedan asignados al cliente "${cliente}".` : ""),
+      (clienteId ? ` Todos quedan asignados al cliente "${cliente}".` : "") +
+      (tablerosIds.length ? ` De ese cliente verán solo: ${tableros.join(", ")}.` : ""),
   );
 
   if (!enviar) {
@@ -186,6 +233,15 @@ async function main() {
           .from("usuario_clientes")
           .insert({ user_id: userId, cliente_id: clienteId });
         if (error) console.error(`  ✗ no se pudo asignar el cliente a ${correo}: ${error.message}`);
+      }
+      if (tablerosIds.length) {
+        const { error } = await supabase
+          .from("usuario_tableros")
+          .upsert(
+            tablerosIds.map((dashboard_id) => ({ user_id: userId, dashboard_id })),
+            { onConflict: "user_id,dashboard_id", ignoreDuplicates: true },
+          );
+        if (error) console.error(`  ✗ no se pudieron marcar los tableros de ${correo}: ${error.message}`);
       }
     }
   }

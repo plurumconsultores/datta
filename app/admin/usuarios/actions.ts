@@ -130,6 +130,41 @@ export async function setUserCliente(
 }
 
 /**
+ * Marca o desmarca un tablero para un usuario (fila en usuario_tableros).
+ * Si la persona tiene tableros marcados de un cliente, de ese cliente ve solo
+ * los marcados; sin marcas, ve todos (ver scripts/tableros_por_usuario.sql).
+ */
+export async function setUserTablero(
+  targetUserId: string,
+  dashboardId: number,
+  enabled: boolean,
+) {
+  const { supabase } = await requireAdmin();
+
+  if (!Number.isInteger(dashboardId) || dashboardId <= 0) {
+    throw new Error("Tablero inválido.");
+  }
+
+  const { error } = enabled
+    ? await supabase
+        .from("usuario_tableros")
+        .upsert(
+          { user_id: targetUserId, dashboard_id: dashboardId },
+          { onConflict: "user_id,dashboard_id", ignoreDuplicates: true },
+        )
+    : await supabase
+        .from("usuario_tableros")
+        .delete()
+        .eq("user_id", targetUserId)
+        .eq("dashboard_id", dashboardId);
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath(USERS_PATH);
+  revalidatePath("/");
+}
+
+/**
  * Enciende o apaga la segregación de datos de un usuario. Los límites ya
  * guardados no se borran: si vuelve a encenderse, quedan como estaban.
  */

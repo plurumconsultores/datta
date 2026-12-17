@@ -1,5 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { mapaDeLimites, type LimiteUsuario } from "@/lib/segregacion";
+import { esJuego } from "@/lib/juego";
 
 /**
  * Mete al principio del HTML un bloque con el contexto del usuario, para que
@@ -7,8 +9,10 @@ import { mapaDeLimites, type LimiteUsuario } from "@/lib/segregacion";
  *
  *   window.DATTA = {
  *     usuario: "...",
+ *     tablero: "mi-slug",      // el slug de este tablero
  *     limites: { filial: ["TGI"] },
- *     encuesta: "clima-2026"   // si hay una encuesta conectada a este tablero
+ *     encuesta: "clima-2026",  // si hay una encuesta conectada a este tablero
+ *     progreso: { datos, version, actualizado_en }  // solo en los juegos
  *   }
  *
  * Un tablero que no sepa de esto simplemente lo ignora.
@@ -85,13 +89,30 @@ export async function GET(
     .neq("estado", "borrador")
     .maybeSingle<{ slug: string }>();
 
+  // En un juego, la partida guardada de esta persona: así sigue donde iba,
+  // aunque la última vez haya jugado en otro dispositivo. El permiso ya lo
+  // comprobó RLS arriba; la tabla solo la lee el servidor (scripts/juego.sql).
+  let progreso: unknown = null;
+  if (esJuego(slug)) {
+    const { data } = await createAdminClient()
+      .from("juego_progreso")
+      .select("datos, version, actualizado_en")
+      .eq("slug", slug)
+      .eq("user_id", user.id)
+      .maybeSingle();
+    progreso = data ?? null;
+  }
+
   const html = inyectarContexto(dashboard.content ?? "", {
     usuario: user.email ?? null,
+    tablero: slug,
     limites,
     encuesta: encuesta?.slug ?? null,
+    ...(esJuego(slug) ? { progreso } : {}),
   });
 
   return new Response(html, {
-    headers: { "Content-Type": "text/html; charset=utf-8" },
+    // Lleva datos de la persona (y en los juegos, su partida): nunca en caché.
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store" },
   });
 }
