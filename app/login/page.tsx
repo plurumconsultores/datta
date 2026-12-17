@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import { login } from "./actions";
 import { CaritaPlurum, FondoPlurum } from "./FondoPlurum";
 
@@ -142,6 +143,16 @@ export default async function LoginPage({
             </svg>
           </button>
         </form>
+
+        <p className="mt-4 text-center text-[13px] text-muted">
+          <Link href="/recuperar" className="font-semibold text-brand-700 hover:underline">
+            ¿Olvidaste tu contraseña?
+          </Link>
+          <span aria-hidden className="mx-2">·</span>
+          <Link href="/activar" className="font-semibold text-brand-700 hover:underline">
+            Activar invitación
+          </Link>
+        </p>
 
         <p className="mt-5 text-center text-xs leading-relaxed text-muted">
           Acceso para el equipo de <span className="font-semibold text-brand-700">Plurum</span> y

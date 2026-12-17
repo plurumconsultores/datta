@@ -1,0 +1,20 @@
+<!--
+  Plantilla "Reset password" de Supabase (Authentication > Emails > Templates).
+  Asunto: Tu código para crear tu contraseña de Datta
+  Token es el código. Se usa en /recuperar, también para quien no alcanzó a
+  usar su invitación a tiempo.
+-->
+<div style="font-family:Arial,Helvetica,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#22301b;">
+  <p style="margin:0 0 4px;font-size:12px;font-weight:bold;letter-spacing:1px;color:#487629;">PLURUM · DATTA</p>
+  <h2 style="margin:0 0 14px;font-size:22px;">Tu código para crear tu contraseña</h2>
+  <p style="margin:0 0 16px;font-size:15px;line-height:1.5;">
+    Pediste un código para crear o cambiar la contraseña de tu cuenta de Datta.
+    Escríbelo en la misma página donde lo pediste:
+  </p>
+  <p style="margin:0 0 18px;padding:14px 0;border-radius:12px;background:#eef5e8;text-align:center;font-size:32px;font-weight:bold;letter-spacing:8px;">{{ .Token }}</p>
+  <p style="margin:0 0 18px;font-size:15px;line-height:1.5;">
+    Si cerraste esa página, abre <a href="https://datta-sand.vercel.app/recuperar?paso=codigo" style="color:#487629;font-weight:bold;">datta-sand.vercel.app/recuperar</a>
+    y escribe tu correo, este código y tu contraseña nueva.
+  </p>
+  <p style="margin:0;font-size:13px;line-height:1.5;color:#5c6b54;">El código vence en 24 horas. Si no pediste este cambio, ignora este correo: tu contraseña sigue igual.</p>
+</div>

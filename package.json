@@ -9,7 +9,8 @@
     "lint": "eslint",
     "crear-usuario": "tsx scripts/crear-usuario.ts",
     "cargar-tablero": "tsx scripts/cargar-tablero.ts",
-    "cargar-bitacora": "tsx scripts/cargar-bitacora.ts"
+    "cargar-bitacora": "tsx scripts/cargar-bitacora.ts",
+    "invitar-usuarios": "tsx scripts/invitar-usuarios.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.10.3",

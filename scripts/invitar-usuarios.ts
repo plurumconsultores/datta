@@ -1,0 +1,199 @@
+/**
+ * Invita usuarios a Datta por tandas. Supabase crea cada cuenta y envía el
+ * correo "Invite user" con un código; la persona activa su cuenta en /activar.
+ * Opcionalmente asigna a todos a un cliente, para que en Datta vean solo los
+ * tableros de ese cliente (por ejemplo, el juego Vamos Ariba).
+ *
+ * Uso, desde C:\Proyectos\datta:
+ *   npm run invitar-usuarios -- <archivo.csv> [opciones]
+ *
+ * Opciones:
+ *   --cliente "<nombre o id>"   asigna a cada persona a ese cliente de Datta
+ *   --programa "<nombre>"       nombre que muestra el correo de invitación
+ *   --reenviar                  vuelve a invitar a quien fue invitado y no ha entrado
+ *   --pausa <segundos>          espera entre correos (por defecto 3)
+ *   --enviar                    sin esto es un ensayo: muestra lo que haría
+ *                               y no crea ni envía nada
+ *
+ * El CSV necesita una columna "correo" (o "email"); las demás se ignoran, para
+ * no guardar en Datta más datos personales de los necesarios. Acepta coma o
+ * punto y coma como separador (Excel en español usa ";").
+ */
+import { loadEnvFile } from "node:process";
+import { readFileSync } from "node:fs";
+import { createClient } from "@supabase/supabase-js";
+
+type Opciones = {
+  archivo?: string;
+  cliente?: string;
+  programa?: string;
+  reenviar: boolean;
+  pausa: number;
+  enviar: boolean;
+};
+
+function leerOpciones(argv: string[]): Opciones {
+  const opciones: Opciones = { reenviar: false, pausa: 3, enviar: false };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "--enviar") opciones.enviar = true;
+    else if (a === "--reenviar") opciones.reenviar = true;
+    else if (a === "--cliente") opciones.cliente = argv[++i];
+    else if (a === "--programa") opciones.programa = argv[++i];
+    else if (a === "--pausa") opciones.pausa = Math.max(0, Number(argv[++i]) || 0);
+    else if (!a.startsWith("--")) opciones.archivo = a;
+  }
+  return opciones;
+}
+
+/** Saca los correos del CSV: columna "correo" o "email", sin repetidos. */
+function leerCorreos(ruta: string): string[] {
+  const texto = readFileSync(ruta, "utf8").replace(/^\uFEFF/, "");
+  const lineas = texto.split(/\r?\n/).filter((linea) => linea.trim() !== "");
+  if (lineas.length === 0) return [];
+
+  const separador = lineas[0].split(";").length > lineas[0].split(",").length ? ";" : ",";
+  const celdas = (linea: string) =>
+    linea.split(separador).map((celda) => celda.trim().replace(/^"(.*)"$/, "$1").trim());
+
+  const encabezado = celdas(lineas[0]).map((c) => c.toLowerCase());
+  const columna = encabezado.findIndex((c) => c === "correo" || c === "email");
+  if (columna === -1) return [];
+
+  const correos = lineas
+    .slice(1)
+    .map((linea) => (celdas(linea)[columna] ?? "").toLowerCase())
+    .filter((correo) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo));
+  return [...new Set(correos)];
+}
+
+const esperar = (segundos: number) => new Promise((r) => setTimeout(r, segundos * 1000));
+
+async function main() {
+  try {
+    loadEnvFile(".env.local");
+  } catch {
+    // Sin .env.local se usan las variables del entorno, si están.
+  }
+
+  const { archivo, cliente, programa, reenviar, pausa, enviar } = leerOpciones(process.argv.slice(2));
+  if (!archivo) {
+    console.error("Uso: npm run invitar-usuarios -- <archivo.csv> [--cliente \"...\"] [--programa \"...\"] [--reenviar] [--pausa 3] [--enviar]");
+    process.exit(1);
+  }
+
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const secretKey = process.env.SUPABASE_SECRET_KEY;
+  if (!url || !secretKey) {
+    console.error("Faltan NEXT_PUBLIC_SUPABASE_URL y/o SUPABASE_SECRET_KEY en .env.local");
+    process.exit(1);
+  }
+
+  // Llave secreta: SOLO en scripts locales. Nunca en el navegador ni en el repo.
+  const supabase = createClient(url, secretKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+
+  const correos = leerCorreos(archivo);
+  if (correos.length === 0) {
+    console.error('El CSV no trae correos válidos. Revisa que tenga una columna "correo" o "email".');
+    process.exit(1);
+  }
+
+  // Cliente al que se asignan, por nombre o por id.
+  let clienteId: string | null = null;
+  if (cliente) {
+    const { data, error } = await supabase.from("clientes").select("id, nombre");
+    if (error) {
+      console.error("No se pudo leer la lista de clientes:", error.message);
+      process.exit(1);
+    }
+    const encontrado = (data ?? []).find(
+      (c) => String(c.id) === cliente || String(c.nombre).toLowerCase() === cliente.toLowerCase(),
+    );
+    if (!encontrado) {
+      console.error(`No existe el cliente "${cliente}". Créalo primero en Administración > Clientes.`);
+      process.exit(1);
+    }
+    clienteId = String(encontrado.id);
+  }
+
+  // Cuentas que ya existen: quién ya entró y quién sigue con la invitación pendiente.
+  const existentes = new Map<string, { id: string; activa: boolean }>();
+  for (let pagina = 1; ; pagina++) {
+    const { data, error } = await supabase.auth.admin.listUsers({ page: pagina, perPage: 1000 });
+    if (error) {
+      console.error("No se pudo leer la lista de usuarios:", error.message);
+      process.exit(1);
+    }
+    for (const u of data.users) {
+      if (u.email) existentes.set(u.email.toLowerCase(), { id: u.id, activa: Boolean(u.email_confirmed_at) });
+    }
+    if (data.users.length < 1000) break;
+  }
+
+  const nuevas = correos.filter((c) => !existentes.has(c));
+  const pendientes = correos.filter((c) => existentes.has(c) && !existentes.get(c)!.activa);
+  const aInvitar = reenviar ? [...nuevas, ...pendientes] : nuevas;
+
+  console.log(
+    `${correos.length} correos en el CSV: ${nuevas.length} sin cuenta, ` +
+      `${pendientes.length} invitados que no han entrado y ` +
+      `${correos.length - nuevas.length - pendientes.length} con la cuenta ya activa.`,
+  );
+  console.log(
+    `Se enviarán ${aInvitar.length} invitaciones` +
+      (reenviar ? " (incluye reenvíos)." : ". Usa --reenviar para volver a invitar a los pendientes.") +
+      (clienteId ? ` Todos quedan asignados al cliente "${cliente}".` : ""),
+  );
+
+  if (!enviar) {
+    aInvitar.slice(0, 10).forEach((c) => console.log(`  invitaría a ${c}`));
+    if (aInvitar.length > 10) console.log(`  ... y ${aInvitar.length - 10} más`);
+    console.log("Ensayo: no se creó ni se envió nada. Agrega --enviar para hacerlo de verdad.");
+    return;
+  }
+
+  let enviadas = 0;
+  let fallidas = 0;
+  for (const correo of correos) {
+    let userId = existentes.get(correo)?.id ?? null;
+
+    if (aInvitar.includes(correo)) {
+      const { data, error } = await supabase.auth.admin.inviteUserByEmail(correo, {
+        data: programa ? { programa } : undefined,
+      });
+      if (error) {
+        fallidas++;
+        console.error(`  ✗ ${correo}: ${error.message}`);
+        continue;
+      }
+      userId = data.user.id;
+      enviadas++;
+      console.log(`  ✓ invitación enviada a ${correo}`);
+      await esperar(pausa);
+    }
+
+    if (clienteId && userId) {
+      const { data: ya } = await supabase
+        .from("usuario_clientes")
+        .select("user_id")
+        .eq("user_id", userId)
+        .eq("cliente_id", clienteId)
+        .maybeSingle();
+      if (!ya) {
+        const { error } = await supabase
+          .from("usuario_clientes")
+          .insert({ user_id: userId, cliente_id: clienteId });
+        if (error) console.error(`  ✗ no se pudo asignar el cliente a ${correo}: ${error.message}`);
+      }
+    }
+  }
+
+  console.log(`Listo: ${enviadas} invitaciones enviadas, ${fallidas} con error.`);
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

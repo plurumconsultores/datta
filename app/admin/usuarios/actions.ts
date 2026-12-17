@@ -14,18 +14,18 @@ export async function createUser(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim();
   const password = String(formData.get("password") ?? "");
 
-  if (!email || !password) {
-    redirect(
-      `${USERS_PATH}?error=${encodeURIComponent("Email y contraseña son obligatorios.")}`,
-    );
+  if (!email) {
+    redirect(`${USERS_PATH}?error=${encodeURIComponent("El email es obligatorio.")}`);
   }
 
   const admin = createAdminClient();
-  const { error } = await admin.auth.admin.createUser({
-    email,
-    password,
-    email_confirm: true,
-  });
+
+  // Sin contraseña se invita: Supabase envía el correo "Invite user" con un
+  // código, y la persona activa su cuenta y crea su contraseña en /activar.
+  // Si ya estaba invitada y no ha entrado, se le reenvía la invitación.
+  const { error } = password
+    ? await admin.auth.admin.createUser({ email, password, email_confirm: true })
+    : await admin.auth.admin.inviteUserByEmail(email);
 
   if (error) {
     redirect(`${USERS_PATH}?error=${encodeURIComponent(error.message)}`);

@@ -203,8 +203,8 @@ export default async function UsuariosPage({
                 <input
                   name="password"
                   type="password"
-                  required
                   autoComplete="new-password"
+                  placeholder="Vacía: se envía invitación"
                   className={inputClass}
                 />
               </label>
@@ -215,6 +215,11 @@ export default async function UsuariosPage({
                 Crear
               </button>
             </form>
+            <p className="mt-3 text-xs text-muted">
+              Si dejas la contraseña vacía, Datta le envía a la persona una invitación
+              con un código para activar su cuenta y crear su contraseña en /activar.
+              Si ya estaba invitada y no ha entrado, se le reenvía.
+            </p>
           </div>
         </section>
 

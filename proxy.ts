@@ -38,8 +38,11 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  // Rutas públicas que no requieren sesión.
+  // Rutas públicas que no requieren sesión. /activar y /recuperar son el
+  // ingreso con código: activar una invitación y recuperar la contraseña.
   const isPublic = request.nextUrl.pathname.startsWith("/login")
+    || request.nextUrl.pathname.startsWith("/activar")
+    || request.nextUrl.pathname.startsWith("/recuperar")
     || request.nextUrl.pathname.startsWith("/e/");
 
   if (!user && !isPublic) {
