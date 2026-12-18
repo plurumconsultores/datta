@@ -7,6 +7,17 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 const USERS_PATH = "/admin/usuarios";
 
+/** Busca una cuenta por correo (Supabase las lista de a 1000). */
+async function buscarCuenta(admin: ReturnType<typeof createAdminClient>, email: string) {
+  const buscado = email.toLowerCase();
+  for (let page = 1; ; page++) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error) return null;
+    const cuenta = data.users.find((u) => u.email?.toLowerCase() === buscado);
+    if (cuenta || data.users.length < 1000) return cuenta ?? null;
+  }
+}
+
 export async function createUser(formData: FormData) {
   // Autorización ANTES de tocar el cliente admin o escribir nada.
   await requireAdmin();
@@ -20,12 +31,31 @@ export async function createUser(formData: FormData) {
 
   const admin = createAdminClient();
 
+  // Marca del correo: "geb" sale con la identidad de Grupo Energía Bogotá y,
+  // sin marca, con la de Plurum. Queda en la cuenta, así que también la usan
+  // los códigos que la persona pida después en /recuperar.
+  const datos = formData.get("marca") === "geb" ? { marca: "geb" } : undefined;
+
+  // Al reenviar la invitación, Supabase no cambia los datos de una cuenta que
+  // ya existe: si ya estaba invitada, se le pone la marca antes de reenviar.
+  if (!password && datos) {
+    const existente = await buscarCuenta(admin, email);
+    if (existente) {
+      const { error } = await admin.auth.admin.updateUserById(existente.id, {
+        user_metadata: { ...existente.user_metadata, ...datos },
+      });
+      if (error) {
+        redirect(`${USERS_PATH}?error=${encodeURIComponent(error.message)}`);
+      }
+    }
+  }
+
   // Sin contraseña se invita: Supabase envía el correo "Invite user" con un
   // código, y la persona activa su cuenta y crea su contraseña en /activar.
   // Si ya estaba invitada y no ha entrado, se le reenvía la invitación.
   const { error } = password
-    ? await admin.auth.admin.createUser({ email, password, email_confirm: true })
-    : await admin.auth.admin.inviteUserByEmail(email);
+    ? await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: datos })
+    : await admin.auth.admin.inviteUserByEmail(email, datos ? { data: datos } : undefined);
 
   if (error) {
     redirect(`${USERS_PATH}?error=${encodeURIComponent(error.message)}`);

@@ -14,6 +14,10 @@
  *                               ve todos los tableros del cliente. Ej.: para los
  *                               jugadores, --tablero vamos-ariba
  *   --programa "<nombre>"       nombre que muestra el correo de invitación
+ *   --marca geb                 el correo sale con la identidad de Grupo Energía
+ *                               Bogotá (colores y logos de GEB); sin esto sale
+ *                               con la de Plurum. Queda en la cuenta, así que
+ *                               también aplica a los códigos que pida después
  *   --reenviar                  vuelve a invitar a quien fue invitado y no ha entrado
  *   --pausa <segundos>          espera entre correos (por defecto 3)
  *   --enviar                    sin esto es un ensayo: muestra lo que haría
@@ -32,6 +36,7 @@ type Opciones = {
   cliente?: string;
   tableros: string[];
   programa?: string;
+  marca?: string;
   reenviar: boolean;
   pausa: number;
   enviar: boolean;
@@ -52,6 +57,7 @@ function leerOpciones(argv: string[]): Opciones {
           .filter(Boolean),
       );
     else if (a === "--programa") opciones.programa = argv[++i];
+    else if (a === "--marca") opciones.marca = String(argv[++i] ?? "").trim().toLowerCase();
     else if (a === "--pausa") opciones.pausa = Math.max(0, Number(argv[++i]) || 0);
     else if (!a.startsWith("--")) opciones.archivo = a;
   }
@@ -88,15 +94,24 @@ async function main() {
     // Sin .env.local se usan las variables del entorno, si están.
   }
 
-  const { archivo, cliente, tableros, programa, reenviar, pausa, enviar } = leerOpciones(process.argv.slice(2));
+  const { archivo, cliente, tableros, programa, marca, reenviar, pausa, enviar } = leerOpciones(process.argv.slice(2));
   if (!archivo) {
-    console.error("Uso: npm run invitar-usuarios -- <archivo.csv> [--cliente \"...\"] [--tablero slug] [--programa \"...\"] [--reenviar] [--pausa 3] [--enviar]");
+    console.error("Uso: npm run invitar-usuarios -- <archivo.csv> [--cliente \"...\"] [--tablero slug] [--programa \"...\"] [--marca geb] [--reenviar] [--pausa 3] [--enviar]");
     process.exit(1);
   }
   if (tableros.length && !cliente) {
     console.error("--tablero necesita --cliente: los tableros se eligen dentro de un cliente.");
     process.exit(1);
   }
+  if (marca && marca !== "geb") {
+    console.error('--marca solo acepta "geb". Sin --marca, el correo sale con la marca de Plurum.');
+    process.exit(1);
+  }
+  // Datos que quedan en la cuenta: los usan el correo de invitación y los
+  // códigos que la persona pida después (programa y marca del correo).
+  const datos: Record<string, string> = {};
+  if (programa) datos.programa = programa;
+  if (marca) datos.marca = marca;
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const secretKey = process.env.SUPABASE_SECRET_KEY;
@@ -165,7 +180,7 @@ async function main() {
   }
 
   // Cuentas que ya existen: quién ya entró y quién sigue con la invitación pendiente.
-  const existentes = new Map<string, { id: string; activa: boolean }>();
+  const existentes = new Map<string, { id: string; activa: boolean; meta: Record<string, unknown> }>();
   for (let pagina = 1; ; pagina++) {
     const { data, error } = await supabase.auth.admin.listUsers({ page: pagina, perPage: 1000 });
     if (error) {
@@ -173,7 +188,12 @@ async function main() {
       process.exit(1);
     }
     for (const u of data.users) {
-      if (u.email) existentes.set(u.email.toLowerCase(), { id: u.id, activa: Boolean(u.email_confirmed_at) });
+      if (u.email)
+        existentes.set(u.email.toLowerCase(), {
+          id: u.id,
+          activa: Boolean(u.email_confirmed_at),
+          meta: u.user_metadata ?? {},
+        });
     }
     if (data.users.length < 1000) break;
   }
@@ -191,7 +211,8 @@ async function main() {
     `Se enviarán ${aInvitar.length} invitaciones` +
       (reenviar ? " (incluye reenvíos)." : ". Usa --reenviar para volver a invitar a los pendientes.") +
       (clienteId ? ` Todos quedan asignados al cliente "${cliente}".` : "") +
-      (tablerosIds.length ? ` De ese cliente verán solo: ${tableros.join(", ")}.` : ""),
+      (tablerosIds.length ? ` De ese cliente verán solo: ${tableros.join(", ")}.` : "") +
+      (marca ? " El correo sale con la marca de GEB." : ""),
   );
 
   if (!enviar) {
@@ -206,9 +227,19 @@ async function main() {
   for (const correo of correos) {
     let userId = existentes.get(correo)?.id ?? null;
 
+    // Al reenviar la invitación, Supabase no cambia los datos de una cuenta que
+    // ya existe: se le ponen antes, para que el correo salga con la marca.
+    const existente = existentes.get(correo);
+    if (existente && Object.keys(datos).length) {
+      const { error } = await supabase.auth.admin.updateUserById(existente.id, {
+        user_metadata: { ...existente.meta, ...datos },
+      });
+      if (error) console.error(`  ✗ no se pudo guardar la marca de ${correo}: ${error.message}`);
+    }
+
     if (aInvitar.includes(correo)) {
       const { data, error } = await supabase.auth.admin.inviteUserByEmail(correo, {
-        data: programa ? { programa } : undefined,
+        data: Object.keys(datos).length ? datos : undefined,
       });
       if (error) {
         fallidas++;

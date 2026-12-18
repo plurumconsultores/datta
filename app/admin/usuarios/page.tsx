@@ -222,7 +222,7 @@ export default async function UsuariosPage({
           <div className={cardClass}>
             <form
               action={createUser}
-              className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+              className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end"
             >
               <label className="flex flex-col gap-1 text-sm font-medium text-ink">
                 Email
@@ -244,6 +244,13 @@ export default async function UsuariosPage({
                   className={inputClass}
                 />
               </label>
+              <label className="flex flex-col gap-1 text-sm font-medium text-ink">
+                Correo
+                <select name="marca" defaultValue="" className={inputClass}>
+                  <option value="">Plurum</option>
+                  <option value="geb">Grupo Energía Bogotá</option>
+                </select>
+              </label>
               <button
                 type="submit"
                 className="h-fit rounded-md bg-brand-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-brand-700"
@@ -254,7 +261,9 @@ export default async function UsuariosPage({
             <p className="mt-3 text-xs text-muted">
               Si dejas la contraseña vacía, Datta le envía a la persona una invitación
               con un código para activar su cuenta y crear su contraseña en /activar.
-              Si ya estaba invitada y no ha entrado, se le reenvía.
+              Si ya estaba invitada y no ha entrado, se le reenvía. En la opción de
+              correo eliges si sale con la marca de Plurum o con la de Grupo Energía
+              Bogotá; los códigos que la persona pida después salen con la misma.
             </p>
           </div>
         </section>

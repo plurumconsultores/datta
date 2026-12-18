@@ -5,7 +5,80 @@
   persona lo escriba tal cual (por ejemplo, con un +algo antes de la @).
   Data.programa sale de la opción --programa de scripts/invitar-usuarios.ts;
   si no viene, esa parte no aparece.
+  Data.marca = "geb" usa la versión con la identidad de Grupo Energía Bogotá
+  (colores y logos de los tableros de GEB · Abastecimiento). Sin marca, o con
+  otra, usa la versión de Plurum. La marca se pone con --marca geb en
+  scripts/invitar-usuarios.ts o con "Correo" en Administración > Usuarios.
+  Los logos se sirven desde public/correo/ de Datta: deben estar publicados
+  antes de pegar esta plantilla en Supabase.
 -->
+{{ if eq (print .Data.marca) "geb" }}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F4F6EF" style="background-color:#F4F6EF;">
+  <tr>
+    <td align="center" style="padding:24px 12px;">
+      <table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px;">
+        <tr>
+          <td align="center" bgcolor="#597532" style="background-color:#597532;background-image:linear-gradient(100deg,#3F5A22 0%,#597532 55%,#7FA51A 100%);border-radius:16px 16px 0 0;padding:24px 24px 22px;">
+            <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td valign="middle" style="padding:0 16px 0 0;"><img src="https://datta-sand.vercel.app/correo/plurum-blanco.png" width="94" height="38" alt="Plurum" style="display:block;border:0;width:94px;height:38px;color:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;"></td>
+                <td valign="middle" width="1" bgcolor="#B4C1A3" style="width:1px;background-color:#B4C1A3;font-size:0;line-height:0;">&nbsp;</td>
+                <td valign="middle" style="padding:0 0 0 16px;"><img src="https://datta-sand.vercel.app/correo/geb-blanco.png" width="98" height="48" alt="Grupo Energía Bogotá" style="display:block;border:0;width:98px;height:48px;color:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;"></td>
+              </tr>
+            </table>
+            {{ if .Data.programa }}<p style="margin:18px 0 4px;font-family:'Segoe UI',Arial,Helvetica,sans-serif;font-size:11px;line-height:1.4;font-weight:bold;letter-spacing:2px;text-transform:uppercase;color:#D7EC8C;">{{ .Data.programa }}</p>{{ else }}<div style="height:18px;line-height:18px;font-size:0;">&nbsp;</div>{{ end }}
+            <h1 style="margin:0;font-family:'Segoe UI',Arial,Helvetica,sans-serif;font-size:26px;line-height:1.15;font-weight:800;font-style:italic;color:#ffffff;">Tu código para entrar</h1>
+          </td>
+        </tr>
+        <tr>
+          <td height="4" bgcolor="#93BA1F" style="height:4px;font-size:0;line-height:0;background-color:#93BA1F;background-image:linear-gradient(90deg,#93BA1F,#00A3A3 45%,#FF6E00);">&nbsp;</td>
+        </tr>
+        <tr>
+          <td bgcolor="#FFFFFF" style="background-color:#ffffff;border-radius:0 0 16px 16px;padding:26px 28px 24px;font-family:'Segoe UI',Arial,Helvetica,sans-serif;color:#1F2A17;">
+            <p style="margin:0 0 18px;font-size:15px;line-height:1.55;">Plurum te dio acceso a Datta{{ if .Data.programa }} para participar en <strong>{{ .Data.programa }}</strong>{{ end }}. Este es tu código para entrar por primera vez:</p>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td align="center" bgcolor="#F7FAF1" style="background-color:#F7FAF1;border:1px solid #D5E2BD;border-radius:12px;padding:16px 10px;font-family:'Segoe UI',Arial,Helvetica,sans-serif;font-size:32px;line-height:1.1;font-weight:800;letter-spacing:8px;color:#3F5A22;">{{ .Token }}</td>
+              </tr>
+            </table>
+            <p style="margin:24px 0 12px;font-size:15px;line-height:1.4;font-weight:bold;color:#3F5A22;">Cómo entrar</p>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td width="36" valign="top" style="width:36px;min-width:36px;padding:0 0 12px;">
+                  <table role="presentation" width="24" cellpadding="0" cellspacing="0" border="0" style="width:24px;"><tr><td width="24" height="24" align="center" valign="middle" bgcolor="#597532" style="width:24px;min-width:24px;height:24px;border-radius:12px;background-color:#597532;font-family:'Segoe UI',Arial,Helvetica,sans-serif;font-size:13px;line-height:24px;font-weight:bold;color:#ffffff;">1</td></tr></table>
+                </td>
+                <td valign="top" style="padding:1px 0 12px;font-size:15px;line-height:1.5;">Abre <a href="https://datta-sand.vercel.app/activar" style="color:#597532;font-weight:bold;">datta-sand.vercel.app/activar</a>.</td>
+              </tr>
+              <tr>
+                <td width="36" valign="top" style="width:36px;min-width:36px;padding:0 0 12px;">
+                  <table role="presentation" width="24" cellpadding="0" cellspacing="0" border="0" style="width:24px;"><tr><td width="24" height="24" align="center" valign="middle" bgcolor="#597532" style="width:24px;min-width:24px;height:24px;border-radius:12px;background-color:#597532;font-family:'Segoe UI',Arial,Helvetica,sans-serif;font-size:13px;line-height:24px;font-weight:bold;color:#ffffff;">2</td></tr></table>
+                </td>
+                <td valign="top" style="padding:1px 0 12px;font-size:15px;line-height:1.5;">Escribe tu correo tal cual, <strong style="word-break:break-all;">{{ .Email }}</strong>, y este código.</td>
+              </tr>
+              <tr>
+                <td width="36" valign="top" style="width:36px;min-width:36px;padding:0 0 4px;">
+                  <table role="presentation" width="24" cellpadding="0" cellspacing="0" border="0" style="width:24px;"><tr><td width="24" height="24" align="center" valign="middle" bgcolor="#597532" style="width:24px;min-width:24px;height:24px;border-radius:12px;background-color:#597532;font-family:'Segoe UI',Arial,Helvetica,sans-serif;font-size:13px;line-height:24px;font-weight:bold;color:#ffffff;">3</td></tr></table>
+                </td>
+                <td valign="top" style="padding:1px 0 4px;font-size:15px;line-height:1.5;">Crea tu contraseña. Con ella entrarás las próximas veces.</td>
+              </tr>
+            </table>
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:18px 0 22px;">
+              <tr>
+                <td align="center" bgcolor="#597532" style="border-radius:10px;background-color:#597532;background-image:linear-gradient(180deg,#4E6A2B,#597532);padding:13px 26px;"><a href="https://datta-sand.vercel.app/activar" style="font-family:'Segoe UI',Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;">Activar mi cuenta</a></td>
+              </tr>
+            </table>
+            <p style="margin:0 0 8px;font-size:13px;line-height:1.5;color:#5F6656;">El código vence en 24 horas. Si se te venció, en esa misma página elige "Pide uno nuevo".</p>
+            <p style="margin:0;font-size:13px;line-height:1.5;color:#5F6656;">Si no esperabas este correo, puedes ignorarlo.</p>
+          </td>
+        </tr>
+        <tr>
+          <td align="center" style="padding:16px 10px 0;font-family:'Segoe UI',Arial,Helvetica,sans-serif;font-size:11px;line-height:1.4;letter-spacing:1px;color:#5F6656;">DATTA · PLURUM</td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+{{ else }}
 <div style="font-family:Arial,Helvetica,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#22301b;">
   <p style="margin:0 0 4px;font-size:12px;font-weight:bold;letter-spacing:1px;color:#487629;">PLURUM · DATTA</p>
   <h2 style="margin:0 0 14px;font-size:22px;">Tu código para entrar</h2>
@@ -23,3 +96,4 @@
   <p style="margin:0 0 8px;font-size:13px;line-height:1.5;color:#5c6b54;">El código vence en 24 horas. Si se te venció, en esa misma página elige "Pide uno nuevo".</p>
   <p style="margin:0;font-size:13px;line-height:1.5;color:#5c6b54;">Si no esperabas este correo, puedes ignorarlo.</p>
 </div>
+{{ end }}

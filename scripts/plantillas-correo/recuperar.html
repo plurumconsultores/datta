@@ -3,7 +3,59 @@
   Asunto: Tu código para crear tu contraseña de Datta
   Token es el código. Se usa en /recuperar, también para quien no alcanzó a
   usar su invitación a tiempo.
+  Data.marca = "geb" usa la versión con la identidad de Grupo Energía Bogotá
+  (colores y logos de los tableros de GEB · Abastecimiento). Sin marca, o con
+  otra, usa la versión de Plurum. La marca se pone con --marca geb en
+  scripts/invitar-usuarios.ts o con "Correo" en Administración > Usuarios.
+  Los logos se sirven desde public/correo/ de Datta: deben estar publicados
+  antes de pegar esta plantilla en Supabase.
 -->
+{{ if eq (print .Data.marca) "geb" }}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F4F6EF" style="background-color:#F4F6EF;">
+  <tr>
+    <td align="center" style="padding:24px 12px;">
+      <table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px;">
+        <tr>
+          <td align="center" bgcolor="#597532" style="background-color:#597532;background-image:linear-gradient(100deg,#3F5A22 0%,#597532 55%,#7FA51A 100%);border-radius:16px 16px 0 0;padding:24px 24px 22px;">
+            <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td valign="middle" style="padding:0 16px 0 0;"><img src="https://datta-sand.vercel.app/correo/plurum-blanco.png" width="94" height="38" alt="Plurum" style="display:block;border:0;width:94px;height:38px;color:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;"></td>
+                <td valign="middle" width="1" bgcolor="#B4C1A3" style="width:1px;background-color:#B4C1A3;font-size:0;line-height:0;">&nbsp;</td>
+                <td valign="middle" style="padding:0 0 0 16px;"><img src="https://datta-sand.vercel.app/correo/geb-blanco.png" width="98" height="48" alt="Grupo Energía Bogotá" style="display:block;border:0;width:98px;height:48px;color:#ffffff;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;"></td>
+              </tr>
+            </table>
+            {{ if .Data.programa }}<p style="margin:18px 0 4px;font-family:'Segoe UI',Arial,Helvetica,sans-serif;font-size:11px;line-height:1.4;font-weight:bold;letter-spacing:2px;text-transform:uppercase;color:#D7EC8C;">{{ .Data.programa }}</p>{{ else }}<div style="height:18px;line-height:18px;font-size:0;">&nbsp;</div>{{ end }}
+            <h1 style="margin:0;font-family:'Segoe UI',Arial,Helvetica,sans-serif;font-size:26px;line-height:1.15;font-weight:800;font-style:italic;color:#ffffff;">Tu código para crear tu contraseña</h1>
+          </td>
+        </tr>
+        <tr>
+          <td height="4" bgcolor="#93BA1F" style="height:4px;font-size:0;line-height:0;background-color:#93BA1F;background-image:linear-gradient(90deg,#93BA1F,#00A3A3 45%,#FF6E00);">&nbsp;</td>
+        </tr>
+        <tr>
+          <td bgcolor="#FFFFFF" style="background-color:#ffffff;border-radius:0 0 16px 16px;padding:26px 28px 24px;font-family:'Segoe UI',Arial,Helvetica,sans-serif;color:#1F2A17;">
+            <p style="margin:0 0 18px;font-size:15px;line-height:1.55;">Pediste un código para crear o cambiar la contraseña de tu cuenta de Datta. Escríbelo en la misma página donde lo pediste:</p>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                <td align="center" bgcolor="#F7FAF1" style="background-color:#F7FAF1;border:1px solid #D5E2BD;border-radius:12px;padding:16px 10px;font-family:'Segoe UI',Arial,Helvetica,sans-serif;font-size:32px;line-height:1.1;font-weight:800;letter-spacing:8px;color:#3F5A22;">{{ .Token }}</td>
+              </tr>
+            </table>
+            <p style="margin:22px 0 0;font-size:15px;line-height:1.55;">Si cerraste esa página, abre <a href="https://datta-sand.vercel.app/recuperar?paso=codigo" style="color:#597532;font-weight:bold;">datta-sand.vercel.app/recuperar</a> y escribe tu correo, este código y tu contraseña nueva.</p>
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0 22px;">
+              <tr>
+                <td align="center" bgcolor="#597532" style="border-radius:10px;background-color:#597532;background-image:linear-gradient(180deg,#4E6A2B,#597532);padding:13px 26px;"><a href="https://datta-sand.vercel.app/recuperar?paso=codigo" style="font-family:'Segoe UI',Arial,Helvetica,sans-serif;font-size:15px;font-weight:bold;color:#ffffff;text-decoration:none;">Crear mi contraseña</a></td>
+              </tr>
+            </table>
+            <p style="margin:0;font-size:13px;line-height:1.5;color:#5F6656;">El código vence en 24 horas. Si no pediste este cambio, ignora este correo: tu contraseña sigue igual.</p>
+          </td>
+        </tr>
+        <tr>
+          <td align="center" style="padding:16px 10px 0;font-family:'Segoe UI',Arial,Helvetica,sans-serif;font-size:11px;line-height:1.4;letter-spacing:1px;color:#5F6656;">DATTA · PLURUM</td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+{{ else }}
 <div style="font-family:Arial,Helvetica,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#22301b;">
   <p style="margin:0 0 4px;font-size:12px;font-weight:bold;letter-spacing:1px;color:#487629;">PLURUM · DATTA</p>
   <h2 style="margin:0 0 14px;font-size:22px;">Tu código para crear tu contraseña</h2>
@@ -18,3 +70,4 @@
   </p>
   <p style="margin:0;font-size:13px;line-height:1.5;color:#5c6b54;">El código vence en 24 horas. Si no pediste este cambio, ignora este correo: tu contraseña sigue igual.</p>
 </div>
+{{ end }}
