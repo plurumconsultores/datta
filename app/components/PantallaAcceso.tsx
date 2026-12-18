@@ -4,6 +4,7 @@ import type { InputHTMLAttributes, ReactNode } from "react";
 import { CaritaPlurum, FondoPlurum } from "@/app/login/FondoPlurum";
 import { LARGO_MINIMO_CLAVE } from "@/lib/acceso";
 import { BotonEnviar } from "./BotonEnviar";
+import { botonPrimarioClass } from "./estilosAcceso";
 
 /**
  * Piezas de las pantallas de acceso que no son el login: activar una cuenta
@@ -159,14 +160,35 @@ export function EnlaceAcceso({ href, children }: { href: string; children: React
   );
 }
 
+/** Enlace con la forma del botón principal (por ejemplo, "Entrar a Datta"). */
+export function EnlaceBoton({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link href={href} className={botonPrimarioClass}>
+      {children}
+      <svg
+        viewBox="0 0 24 24"
+        aria-hidden
+        className="h-[17px] w-[17px] stroke-current stroke-2 [fill:none]"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M5 12h13M13 6l6 6-6 6" />
+      </svg>
+    </Link>
+  );
+}
+
 /** El marco de la pantalla: fondo, logotipo y tarjeta, como en /login. */
 export function TarjetaAcceso({
   titulo,
   subtitulo,
+  sinVolver = false,
   children,
 }: {
   titulo: string;
   subtitulo: string;
+  /** Oculta "Volver al inicio de sesión" (por ejemplo, con la sesión ya abierta). */
+  sinVolver?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -195,9 +217,11 @@ export function TarjetaAcceso({
 
         {children}
 
-        <p className="mt-5 text-center text-xs leading-relaxed text-muted">
-          <EnlaceAcceso href="/login">Volver al inicio de sesión</EnlaceAcceso>
-        </p>
+        {!sinVolver && (
+          <p className="mt-5 text-center text-xs leading-relaxed text-muted">
+            <EnlaceAcceso href="/login">Volver al inicio de sesión</EnlaceAcceso>
+          </p>
+        )}
       </div>
 
       <p className="relative mt-7 flex items-center gap-2 text-xs text-white/60">

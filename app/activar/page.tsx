@@ -1,5 +1,6 @@
 import { activar, fijarClave } from "./actions";
 import { correoRecordado, mensajeDeError } from "@/lib/acceso";
+import { createClient } from "@/lib/supabase/server";
 import {
   Aviso,
   BotonPrimario,
@@ -7,6 +8,7 @@ import {
   CampoCorreo,
   CamposClave,
   EnlaceAcceso,
+  EnlaceBoton,
   TarjetaAcceso,
 } from "@/app/components/PantallaAcceso";
 
@@ -17,6 +19,8 @@ import {
  *   /activar             -> correo, código y contraseña nueva
  *   /activar?paso=clave  -> solo la contraseña, si el código ya se validó pero
  *                           la contraseña no se pudo guardar
+ *   /activar?paso=listo  -> la cuenta quedó activada: muestra el correo con el
+ *                           que la persona entrará de ahora en adelante
  */
 export default async function ActivarPage({
   searchParams,
@@ -25,6 +29,42 @@ export default async function ActivarPage({
 }) {
   const { error, paso } = await searchParams;
   const mensaje = mensajeDeError(error);
+
+  if (paso === "listo") {
+    const supabase = await createClient();
+    const { data } = await supabase.auth.getUser();
+    const correo = data.user?.email;
+
+    if (!correo) {
+      return (
+        <TarjetaAcceso
+          titulo="Entra a Datta"
+          subtitulo="Si ya activaste tu cuenta, entra con tu correo y la contraseña que creaste."
+          sinVolver
+        >
+          <div className="mt-6">
+            <EnlaceBoton href="/login">Iniciar sesión</EnlaceBoton>
+          </div>
+        </TarjetaAcceso>
+      );
+    }
+
+    return (
+      <TarjetaAcceso
+        titulo="Tu cuenta quedó activada"
+        subtitulo="Desde ahora entras a Datta con este correo y la contraseña que creaste."
+        sinVolver
+      >
+        <Aviso tipo="ok">
+          Tu correo de acceso es <strong className="break-all">{correo}</strong>. Escríbelo así
+          cada vez que entres.
+        </Aviso>
+        <div className="mt-6">
+          <EnlaceBoton href="/">Entrar a Datta</EnlaceBoton>
+        </div>
+      </TarjetaAcceso>
+    );
+  }
 
   if (paso === "clave") {
     return (
@@ -57,7 +97,18 @@ export default async function ActivarPage({
       titulo="Activa tu cuenta"
       subtitulo="Escribe el código que te llegó en el correo de invitación y crea tu contraseña."
     >
-      {mensaje && <Aviso tipo="error">{mensaje}</Aviso>}
+      {mensaje && (
+        <Aviso tipo="error">
+          {mensaje}
+          {error === "invitacion" && (
+            <>
+              {" "}
+              ¿Ya activaste tu cuenta?{" "}
+              <EnlaceAcceso href="/login">Entra con tu correo y tu contraseña</EnlaceAcceso>.
+            </>
+          )}
+        </Aviso>
+      )}
 
       <form action={activar} className="mt-6 flex flex-col gap-4">
         <CampoCorreo valor={await correoRecordado()} />

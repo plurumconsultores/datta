@@ -8,6 +8,7 @@ import {
   leerCampos,
   olvidarCorreo,
   problemaConClave,
+  recienActivada,
   recordarCorreo,
   type CodigoError,
 } from "@/lib/acceso";
@@ -34,7 +35,16 @@ export async function activar(formData: FormData) {
   const supabase = await createClient();
 
   const { error } = await supabase.auth.verifyOtp({ email, token: codigo, type: "invite" });
-  if (error) volver(claveDeError(error));
+  if (error) {
+    const clave = claveDeError(error);
+    if (clave !== "codigo") volver(clave);
+    // El código no sirvió. Si en este navegador ya está la sesión de esa cuenta,
+    // recién activada (la persona volvió atrás o envió otra vez), no es un
+    // error: su cuenta ya quedó lista y se le muestra así.
+    const { data } = await supabase.auth.getUser();
+    if (recienActivada(data.user, email)) redirect("/activar?paso=listo");
+    volver("invitacion");
+  }
 
   // verifyOtp dejó la sesión abierta; con ella se guarda la contraseña. Si eso
   // falla, el código ya se gastó: la persona sigue en el paso de la clave.
@@ -43,7 +53,7 @@ export async function activar(formData: FormData) {
 
   await olvidarCorreo();
   revalidatePath("/", "layout");
-  redirect("/");
+  redirect("/activar?paso=listo");
 }
 
 /**
@@ -67,5 +77,5 @@ export async function fijarClave(formData: FormData) {
 
   await olvidarCorreo();
   revalidatePath("/", "layout");
-  redirect("/");
+  redirect("/activar?paso=listo");
 }

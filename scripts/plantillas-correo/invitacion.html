@@ -1,8 +1,10 @@
 <!--
   Plantilla "Invite user" de Supabase (Authentication > Emails > Templates).
   Asunto: Tu código para entrar a Datta
-  Token es el código. Data.programa sale de la opción --programa de
-  scripts/invitar-usuarios.ts; si no viene, esa parte no aparece.
+  Token es el código y Email, el correo de la cuenta: se muestra para que la
+  persona lo escriba tal cual (por ejemplo, con un +algo antes de la @).
+  Data.programa sale de la opción --programa de scripts/invitar-usuarios.ts;
+  si no viene, esa parte no aparece.
 -->
 <div style="font-family:Arial,Helvetica,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#22301b;">
   <p style="margin:0 0 4px;font-size:12px;font-weight:bold;letter-spacing:1px;color:#487629;">PLURUM · DATTA</p>
@@ -15,7 +17,7 @@
   <p style="margin:0 0 6px;font-size:15px;line-height:1.5;"><strong>Cómo entrar</strong></p>
   <ol style="margin:0 0 18px;padding-left:20px;font-size:15px;line-height:1.6;">
     <li>Abre <a href="https://datta-sand.vercel.app/activar" style="color:#487629;font-weight:bold;">datta-sand.vercel.app/activar</a></li>
-    <li>Escribe tu correo y este código.</li>
+    <li>Escribe tu correo tal cual, <strong>{{ .Email }}</strong>, y este código.</li>
     <li>Crea tu contraseña. Con ella entrarás las próximas veces.</li>
   </ol>
   <p style="margin:0 0 8px;font-size:13px;line-height:1.5;color:#5c6b54;">El código vence en 24 horas. Si se te venció, en esa misma página elige "Pide uno nuevo".</p>

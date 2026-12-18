@@ -19,6 +19,8 @@ export const MENSAJES_ERROR = {
   corta: `La contraseña debe tener al menos ${LARGO_MINIMO_CLAVE} caracteres.`,
   distintas: "Las dos contraseñas no coinciden.",
   codigo: "El código no es válido o ya venció. Revísalo o pide uno nuevo.",
+  invitacion:
+    "El código no coincide con ese correo o ya se usó. Escribe el correo tal como aparece en la invitación y el código del último correo que te llegó.",
   espera: "Por seguridad, espera un minuto antes de pedir otro código.",
   igual: "La contraseña nueva debe ser distinta de la anterior.",
   debil: "Esa contraseña es muy fácil de adivinar. Elige otra.",
@@ -66,6 +68,26 @@ export function problemaConClave(password: string, confirmar: string): CodigoErr
   if (password.length < LARGO_MINIMO_CLAVE) return "corta";
   if (password !== confirmar) return "distintas";
   return null;
+}
+
+/**
+ * Minutos en los que una cuenta recién activada cuenta como "ya activada" si
+ * la persona envía otra vez el formulario desde el mismo navegador (botón
+ * atrás, recargar): en vez del error de código usado, ve que su cuenta quedó
+ * lista. Se exige que sea reciente para no confundir a quien tiene abierta
+ * otra cuenta suya, activada hace tiempo, con el mismo correo.
+ */
+export const MINUTOS_RECIEN_ACTIVADA = 30;
+
+/** ¿La sesión abierta es de ese correo y la cuenta se activó hace poco? */
+export function recienActivada(
+  usuario: { email?: string | null; email_confirmed_at?: string | null } | null | undefined,
+  email: string,
+  ahora: number = Date.now(),
+): boolean {
+  if (!usuario?.email || usuario.email.toLowerCase() !== email) return false;
+  const activada = Date.parse(usuario.email_confirmed_at ?? "");
+  return Number.isFinite(activada) && ahora - activada <= MINUTOS_RECIEN_ACTIVADA * 60_000;
 }
 
 /*

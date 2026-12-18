@@ -67,7 +67,7 @@ export default async function DashboardPage({
     : `/d/${dashboard.slug}/raw`;
 
   return (
-    <div className="flex h-screen flex-col bg-page">
+    <div className="alto-visible flex flex-col bg-page">
       <header className="flex h-16 shrink-0 items-center justify-between gap-4 border-b border-ink/10 bg-surface px-4 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
           <Link

@@ -425,3 +425,14 @@ summary::-webkit-details-marker {
     opacity: 0.6;
   }
 }
+
+/*
+ * Alto de la parte visible de la pantalla, para la vista de un tablero. En el
+ * iPhone (Safari de iOS 26), 100vh llega hasta detrás de la barra flotante de
+ * abajo y lo que queda ahí no se puede tocar (por ejemplo, el botón "Listo" del
+ * juego); 100dvh termina encima de la barra. 100vh queda de respaldo.
+ */
+.alto-visible {
+  height: 100vh;
+  height: 100dvh;
+}
